@@ -366,7 +366,15 @@ header p {
 .score {
   font-size:1.7rem}
 }
-  </style>
+  
+/* JAUGE DU TEMPS — mode Challenge */
+#timegauge[hidden] { display:none !important; }
+#timegauge { height:14px; background:rgba(255,255,255,.22); border-radius:12px; overflow:hidden; margin:0 0 12px; }
+#timefill { width:100%; height:100%; background:#22c55e; border-radius:12px; transition:width .12s linear,height .12s linear,background-color .2s; }
+#timegauge.urgent #timefill { animation:timepulse 1s infinite; }
+@keyframes timepulse { 50% { opacity:.5; } }
+@media (prefers-reduced-motion:reduce) { #timefill { transition:none; animation:none !important; } }
+</style>
      <!-- Statistiques de fréquentation — GoatCounter -->
     <script data-goatcounter="https://sdurand.goatcounter.com/count"
             async src="https://gc.zgo.at/count.js"></script>
@@ -508,7 +516,7 @@ header p {
        🎯 Entraînement
       </button>
       <button class="chip" data-speed="challenge">
-       ⏱️ Challenge · 3 min
+       ⏱️ Challenge
       </button>
      </div>
      <p class="small muted" id="speedhint">
@@ -542,6 +550,7 @@ header p {
      <div id="progressbar">
      </div>
     </div>
+    <div id="timegauge" role="progressbar" aria-label="Temps restant" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" hidden><div id="timefill"></div></div>
     <div id="gamebody">
     </div>
     <div class="actions">
@@ -662,7 +671,7 @@ header p {
     if(n<3&&mode==='qcm')message='Le QCM nécessite au moins 3 traductions distinctes.';
     $('#warning').textContent=message;
     $('#play').disabled=!!message;
-    $('#speedhint').textContent=speed==='challenge'?'3 minutes pour répondre au maximum de questions. Les flashcards restent sans chrono.':'Sans chronomètre, à ton rythme.'
+    $('#speedhint').textContent=speed==='challenge'?(mode==='flash'?'Les flashcards restent sans chronomètre.':`${challengeDuration()/60} min pour répondre au maximum de questions.`):'Sans chronomètre, à ton rythme.'
   }function loadSequence(n){
     selectedSq=n;
     selectedDoc='all';
@@ -706,7 +715,8 @@ header p {
   });
   $$('#counts button').forEach(b=>b.onclick=()=>{
     count=b.dataset.count;
-    setChoices('#counts','count',count)
+    setChoices('#counts','count',count);
+    updateMenu()
   });
   $$('#speeds button').forEach(b=>b.onclick=()=>{
     speed=b.dataset.speed;
@@ -721,17 +731,40 @@ header p {
     if(document.fullscreenElement)document.exitFullscreen?.();
     else document.documentElement.requestFullscreen?.()
   };
+  // Durées du Challenge en secondes, selon le choix du joueur.
+  const CHALLENGE_TIMES = {10:60,20:120,30:180,all:180};
+  function challengeDuration(){ return CHALLENGE_TIMES[count] || 180; }
+  let deadline=0, duration=180;
+  function updateTimeGauge(){
+    const active=speed==='challenge'&&mode!=='flash'&&clock!==null;
+    const gauge=$('#timegauge'), fill=$('#timefill');
+    gauge.hidden=!active;
+    $('#game').classList.toggle('timed',active);
+    if(!active)return;
+    const remaining=Math.max(0,deadline-performance.now());
+    const pct=Math.min(100,remaining/(duration*1000)*100);
+    seconds=Math.ceil(remaining/1000);
+    fill.style.width=pct+'%';
+    fill.style.setProperty('--remaining',pct+'%');
+    fill.style.backgroundColor=pct>50?'#22c55e':pct>20?'#f59e0b':'#ef4444';
+    gauge.setAttribute('aria-valuenow',Math.round(pct));
+    gauge.classList.toggle('urgent',seconds<=5);
+  }
   function stopClock(){
     clearInterval(clock);
-    clock=null
+    clock=null;
+    updateTimeGauge();
   }function startClock(){
     stopClock();
-    seconds=180;
+    duration=challengeDuration();
+    seconds=duration;
+    deadline=performance.now()+duration*1000;
     clock=setInterval(()=>{
-      seconds--;
+      updateTimeGauge();
       hud();
-      if(seconds<=0)finish()
-    },1000)
+      if(seconds<=0)finish();
+    },100);
+    updateTimeGauge();
   }function hud(){
     let total=deck.length;
     $('#progress').textContent=mode==='pairs'?`${Math.min(idx+round.length,total)} / ${total}`:`${Math.min(idx+1,total)} / ${total}`;

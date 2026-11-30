@@ -374,6 +374,16 @@ header p {
 #timegauge.urgent #timefill { animation:timepulse 1s infinite; }
 @keyframes timepulse { 50% { opacity:.5; } }
 @media (prefers-reduced-motion:reduce) { #timefill { transition:none; animation:none !important; } }
+
+/* LISIBILITÉ DES RÉPONSES ET DES PAIRES */
+.pair { font-size: clamp(1.15rem, 2.4vw, 1.5rem); font-weight: 500; line-height: 1.2; }
+.opt { font-size: clamp(1.15rem, 2.4vw, 1.5rem); font-weight: 500; }
+#next[hidden], #skip[hidden] { display: none !important; }
+
+/* LISIBILITÉ — J'ÉCRIS */
+#answer { font-size: clamp(1.65rem, 3.5vw, 2.1rem); }
+#validate { font-size: 1.25rem; }
+.qcard .feedback { font-size: clamp(1.3rem, 2.5vw, 1.65rem); overflow-wrap: anywhere; }
 </style>
      <!-- Statistiques de fréquentation — GoatCounter -->
     <script data-goatcounter="https://sdurand.goatcounter.com/count"
@@ -573,6 +583,7 @@ header p {
      <h2 id="endtitle">
       ¡Bien hecho!
      </h2>
+     <div id="scorebreakdown" class="panel" aria-live="polite"></div>
      <div class="number" id="finalscore">
       0
      </div>
@@ -735,13 +746,26 @@ header p {
   const CHALLENGE_TIMES = {10:60,20:120,30:180,all:180};
   function challengeDuration(){ return CHALLENGE_TIMES[count] || 180; }
   let deadline=0, duration=180;
+  // Barème V4 : bonus progressifs et pénalité en Challenge QCM/Paires.
+  const ERROR_PENALTY_MS=5000;
+  let seriesBonus=0, timeBonus=0, penaltyCount=0, wrongAttempts=0, completedAt=null, finished=false;
+  function competitive(){return speed==='challenge' && (mode==='qcm'||mode==='pairs');}
+  function markComplete(){if(completedAt===null)completedAt=performance.now();}
+  function expired(){return clock!==null && completedAt===null && performance.now()>=deadline;}
+  function gainLabel(){return '+10 pts'+(streak%5===0?' · 🔥 Bonus +'+streak+' pts':'');}
+
+  // Passage automatique du QCM en Challenge.
+  const QCM_DELAY = {correct:700, incorrect:1500};
+  const TYPE_DELAY = {correct:700, incorrect:2000};
+  let autoNext=null;
+  function cancelAutoNext(){ clearTimeout(autoNext); autoNext=null; }
   function updateTimeGauge(){
     const active=speed==='challenge'&&mode!=='flash'&&clock!==null;
     const gauge=$('#timegauge'), fill=$('#timefill');
     gauge.hidden=!active;
     $('#game').classList.toggle('timed',active);
     if(!active)return;
-    const remaining=Math.max(0,deadline-performance.now());
+    const remaining=Math.max(0,deadline-(completedAt??performance.now()));
     const pct=Math.min(100,remaining/(duration*1000)*100);
     seconds=Math.ceil(remaining/1000);
     fill.style.width=pct+'%';
@@ -751,6 +775,7 @@ header p {
     gauge.classList.toggle('urgent',seconds<=5);
   }
   function stopClock(){
+    cancelAutoNext();
     clearInterval(clock);
     clock=null;
     updateTimeGauge();
@@ -762,7 +787,7 @@ header p {
     clock=setInterval(()=>{
       updateTimeGauge();
       hud();
-      if(seconds<=0)finish();
+      if(seconds<=0 && completedAt===null)finish();
     },100);
     updateTimeGauge();
   }function hud(){
@@ -784,6 +809,7 @@ header p {
     }));
     idx=0;
     points=0;
+    seriesBonus=0; timeBonus=0; penaltyCount=0; wrongAttempts=0; completedAt=null; finished=false;
     correct=0;
     errors=[];
     streak=0;
@@ -796,6 +822,8 @@ header p {
     if(speed==='challenge'&&mode!=='flash')startClock();
     render()
   }function next(){
+    cancelAutoNext();
+    if(finished)return;
     if(mode==='pairs')idx+=round.length;
     else idx++;
     answered=false;
@@ -806,26 +834,32 @@ header p {
     correct++;
     streak++;
     maxStreak=Math.max(maxStreak,streak);
-    points+=10+(streak%5===0?5:0);
+    const bonus=streak%5===0?streak:0;
+    seriesBonus+=bonus;
+    points+=10+bonus;
     beep(880);
     if(streak%5===0)confetti();
     hud()
   }function lose(w){
     streak=0;
+    wrongAttempts++;
+    if(competitive()){deadline-=ERROR_PENALTY_MS; penaltyCount++; updateTimeGauge();}
     if(!errors.some(x=>x.id===w.id))errors.push(w);
     beep(190);
     hud()
   }function response(ok,w,feedback,expected){
-    if(answered)return;
+    if(answered||finished)return;
     answered=true;
     if(ok)win(w);
     else lose(w);
     let el=$('#feedback');
     if(el){
       el.className='feedback '+(ok?'ok':'ko');
-      el.textContent=ok?'¡Muy bien! ✓':'Réponse attendue : '+expected
-    }$('#next').hidden=false;
+      el.textContent=ok?'¡Muy bien! ✓ · '+gainLabel():'Réponse attendue : '+expected+(competitive()?' · −5 s':'')
+    }$('#next').textContent=idx+1>=deck.length?'Voir mes résultats ➜':'Mot suivant ➜';
+    $('#next').hidden=false;
     $('#skip').hidden=true;
+    if(idx+1===deck.length && !expired())markComplete();
     hud()
   }function render(){
     hud();
@@ -874,26 +908,46 @@ header p {
         next()
       }
     }if(mode==='qcm')$$('.opt').forEach(b=>b.onclick=()=>{
-      if(answered)return;
+      if(answered||finished)return;
+      if(expired()){finish();return;}
       let ok=same(b.dataset.answer,s.a);
       $$('.opt').forEach(x=>{
         x.disabled=true;
         if(same(x.dataset.answer,s.a))x.classList.add('correct');
         else if(x===b)x.classList.add('incorrect')
       });
-      response(ok,w,null,s.a)
+      response(ok,w,null,s.a);
+      if(speed==='challenge'){
+        $('#next').hidden=true;
+        autoNext=setTimeout(()=>{
+          autoNext=null;
+          if(clock===null || !answered)return;
+          if(expired()){finish();return;}
+          next();
+        },ok?QCM_DELAY.correct:QCM_DELAY.incorrect);
+      }
     });
     if(mode==='type'){
       let input=$('#answer');
       input.focus();
       let submit=()=>{
-        if(answered)return;
+        if(answered||finished)return;
+        if(expired()){finish();return;}
         let val=input.value.trim();
         if(!val)return;
         let ok=s.answers.some(a=>same(val,a));
         input.disabled=true;
         $('#validate').disabled=true;
-        response(ok,w,null,s.answers.join(' / '))
+        response(ok,w,null,s.answers.join(' / '));
+        if(speed==='challenge'){
+          $('#next').hidden=true;
+          autoNext=setTimeout(()=>{
+            autoNext=null;
+            if(clock===null || !answered)return;
+            if(expired()){finish();return;}
+            next();
+          },ok?TYPE_DELAY.correct:TYPE_DELAY.incorrect);
+        }
       };
       $('#validate').onclick=submit;
       input.onkeydown=e=>{
@@ -914,7 +968,8 @@ header p {
     $('#gamebody').innerHTML=`<div class="panel" style="text-align:center"><h2>🧩 Associe les paires</h2><div class="small muted">${esc(titleTag())} · ${round.length} paires</div></div><div class="paircols"><div class="paircol" id="leftpairs">${left.map(x=>`<button class="pair" data-id="${esc(x.id)}">${esc(x.text)}</button>`).join('')}</div><div class="paircol" id="rightpairs">${right.map(x=>`<button class="pair" data-id="${esc(x.id)}">${esc(x.text)}</button>`).join('')}</div></div><div class="panel" style="text-align:center;margin-top:15px" id="pairfeedback">${matched} / ${round.length} paires trouvées</div>`;
     $('#skip').hidden=true;
     const check=()=>{
-      if(!pairLeft||!pairRight)return;
+      if(!pairLeft||!pairRight||finished)return;
+      if(expired()){finish();return;}
       let l=pairLeft,r=pairRight,w=round.find(x=>x.id===l.dataset.id);
       if(l.dataset.id===r.dataset.id){
         l.classList.add('done');
@@ -924,13 +979,16 @@ header p {
         r.classList.remove('selected');
         matched++;
         win(w);
-        $('#pairfeedback').textContent=`${matched} / ${round.length} paires trouvées`;
+        $('#pairfeedback').textContent=`${matched} / ${round.length} paires trouvées · ${gainLabel()}`;
         if(matched===round.length){
+          if(idx+round.length>=deck.length)markComplete();
+          else if(competitive()){autoNext=setTimeout(()=>{if(!finished&&!expired())next();},700);}
           $('#next').hidden=false;
           $('#next').textContent=idx+round.length>=deck.length?'Voir mes résultats ➜':'Manche suivante ➜'
         }
       }else{
         lose(w);
+        $('#pairfeedback').textContent=`${matched} / ${round.length} paires trouvées · ¡Cuidado!${competitive()?' −5 s':''}`;
         l.classList.add('shake');
         r.classList.add('shake');
         setTimeout(()=>{
@@ -955,15 +1013,20 @@ header p {
       check()
     });
     hud()
-  }function finish(){
+  }function finish(abandoned=false){
+    if(finished)return;
+    finished=true;
+    const complete=!abandoned && (mode==='pairs'?idx+matched>=deck.length:idx+(answered?1:0)>=deck.length);
+    if(competitive()&&complete&&completedAt!==null)timeBonus=Math.floor(Math.max(0,deadline-completedAt)/100);
+    points+=timeBonus;
     stopClock();
     show('end');
-    let total=mode==='pairs'?deck.length:idx+(answered?1:0);
-    if(mode==='flash')total=idx;
-    let pct=total?Math.round(correct/total*100):0;
+    let total=deck.length;
+    let pct=total?Math.round(correct/(mode==='pairs'?Math.max(total,correct+wrongAttempts):total)*100):0;
     $('#medal').textContent=pct>=90?'🏆':pct>=65?'🌟':'📘';
     $('#endtitle').textContent=pct>=90?'¡Excelente!':pct>=65?'¡Buen trabajo!':'¡Sigue practicando!';
     $('#finalscore').textContent=points+' puntos';
+    $('#scorebreakdown').textContent=`Bonnes réponses : +${correct*10} pts · Bonus de séries : +${seriesBonus} pts`+(competitive()?` · Bonus de temps : +${timeBonus} pts · Pénalités : −${penaltyCount*5} s`: '');
     $('#finalstats').textContent=`${correct} bonnes réponses · ${errors.length} mot(s) à revoir · ${pct}% de réussite · meilleure série : ${maxStreak}`;
     $('#review').innerHTML=errors.length?`<h3>📖 Mots à revoir</h3><ul>${errors.map(w=>`<li><b>${esc(w.es)}</b> — ${esc(w.fr.join(' / '))} <span class="small muted">(${esc(w.doc)})</span></li>`).join('')}</ul>`:'<p>🎉 Aucun mot à revoir !</p>';
     $('#retryerrors').hidden=!errors.length;
@@ -971,12 +1034,14 @@ header p {
   }$('#play').onclick=()=>start();
   $('#next').onclick=next;
   $('#skip').onclick=()=>{
-    if(mode==='pairs')return;
+    if(mode==='pairs'||finished||answered)return;
+    if(expired()){finish();return;}
     let w=deck[idx];
     lose(w);
+    if(idx+1===deck.length&&!expired())markComplete();
     next()
   };
-  $('#stop').onclick=finish;
+  $('#stop').onclick=()=>finish(true);
   $('#home').onclick=()=>{
     stopClock();
     show('menu');

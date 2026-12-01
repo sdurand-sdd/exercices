@@ -438,6 +438,16 @@ header p {
 #validate { font-size: 1.25rem; }
 .qcard .feedback { font-size: clamp(1.3rem, 2.5vw, 1.65rem); overflow-wrap: anywhere; }
 @media (min-width: 900px) { #answer { font-size: 2.4rem; } #validate { font-size: 1.5rem; } .qcard .feedback { font-size: 1.9rem; } }
+
+[hidden]{display:none!important}
+#battle .duelgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#battle .duelside{padding:16px;border-radius:20px;color:white;text-align:center;min-width:0}
+#battle .blue{background:#175d9c} #battle .orange{background:#a84b20}
+#battle .duelopt{display:block;width:100%;margin:10px 0;padding:16px 8px;border:3px solid transparent;border-radius:12px;background:white;color:#163b35;font:inherit;font-size:clamp(1.2rem,2.7vw,2rem);font-weight:750;touch-action:none;user-select:none;overflow-wrap:anywhere;cursor:pointer}
+#battle .duelopt:disabled{opacity:1;cursor:default} #battle .picked{border-color:#facc15;background:#fff3bd} #battle .right{background:#baf4c8;border-color:#16803d} #battle .wrong{background:#ffd1d1;border-color:#b91c1c}
+#battle .duelprompt{text-align:center;font-size:clamp(1.8rem,4vw,3rem);margin:8px 0;color:var(--text,inherit)}
+#battle .duelscore{font-size:2rem;font-weight:900} #battle .duelstatus{min-height:1.6em;font-weight:700} #battle .duelclock{font-size:2rem;font-weight:900;text-align:center} #battle .duelbar{height:12px;background:#d6e5dc;border-radius:10px;overflow:hidden} #battlefill{height:100%;background:#319c78;width:100%} #battle .panel{padding:14px} #battle .duelresult{font-size:1.6rem} #battle .actions{margin-top:12px}
+#bsettings{grid-column:1/-1} #modes{grid-template-columns:repeat(3,minmax(0,1fr))}
 </style>
      <!-- Statistiques de fréquentation — GoatCounter -->
     <script data-goatcounter="https://sdurand.goatcounter.com/count"
@@ -533,6 +543,7 @@ header p {
         J'associe les traductions
        </small>
       </button>
+      <button class="choice" data-mode="battle">⚔️<b>Battle TNI</b><small>Azul contra naranja</small></button>
      </div>
     </div>
     <div class="panel">
@@ -562,7 +573,7 @@ header p {
       Nombre de mots
      </h2>
      <div class="chips" id="counts">
-      <button class="chip" data-count="10">
+      <button class="chip" data-count="5" data-bonly hidden>5</button><button class="chip" data-count="15" data-bonly hidden>15</button><button class="chip" data-count="10">
        10
       </button>
       <button class="chip on" data-count="20">
@@ -587,6 +598,7 @@ header p {
       Sans chronomètre, à ton rythme.
      </p>
     </div>
+    <div class="panel" id="bsettings" hidden><h2>⚔️ Temps par mot</h2><div class="chips" id="btimes"><button class="chip" data-btime="3">3 s</button><button class="chip on" data-btime="5">5 s</button><button class="chip" data-btime="8">8 s</button><button class="chip" data-btime="10">10 s</button></div><p class="small">Premier mot correct : 1 point · Égalité à 50 ms : 1 point chacun.</p></div>
     <button class="btn play" id="play">
      ¡VAMOS! 🚀
     </button>
@@ -629,6 +641,7 @@ header p {
      </button>
     </div>
    </section>
+   <section class="screen" id="battle"><div class="panel"><div id="battlehead" class="hud"></div><div class="duelbar"><div id="battlefill"></div></div><div id="battleprompt" class="duelprompt"></div><div id="battleboards" class="duelgrid"></div><div id="battlemsg" class="duelclock" aria-live="polite"></div><div class="actions"><button class="btn" id="battleagain" hidden>⚔️ Nueva batalla</button><button class="btn ghost" id="battleexit">🏠 Menu</button></div></div></section>
    <section class="screen" id="end">
     <div class="panel result">
      <div class="medal" id="medal">
@@ -730,12 +743,19 @@ header p {
       selectedDoc=b.dataset.doc;
       updateMenu()
     });
+    const isBattle=mode==='battle';
+    $('#bsettings').hidden=!isBattle; $('#speeds').hidden=isBattle;
+    $$('[data-bonly]').forEach(b=>b.hidden=!isBattle);
+    if(!isBattle && ['5','15'].includes(count)){count='10';setChoices('#counts','count',count);}
     let n=allWords().length;
     $('#wordcount').textContent=n+' mot'+(n>1?'s':'')+' disponible'+(n>1?'s':'')+(bank?.title?' · '+bank.title:'');
     let message=n?'':'Cette séquence ne contient pas encore de vocabulaire.';
     if(n<3&&mode==='qcm')message='Le QCM nécessite au moins 3 traductions distinctes.';
     $('#warning').textContent=message;
+    if(isBattle && n<3)message='La battle nécessite au moins trois traductions distinctes.';
+    $('#warning').textContent=message;
     $('#play').disabled=!!message;
+    $('#speedhint').hidden=isBattle;
     $('#speedhint').textContent=speed==='challenge'?(mode==='flash'?'Les flashcards restent sans chronomètre.':`${challengeDuration()/60} min pour répondre au maximum de questions.`):'Sans chronomètre, à ton rythme.'
   }function loadSequence(n){
     selectedSq=n;
@@ -770,7 +790,7 @@ header p {
     };
     document.head.append(script)
   }$$('#modes button').forEach(b=>b.onclick=()=>{
-    mode=b.dataset.mode;
+    const oldMode=mode; mode=b.dataset.mode; if(mode==='battle'&&oldMode!=='battle'){count='10';setChoices('#counts','count',count);}
     setChoices('#modes','mode',mode);
     updateMenu()
   });
@@ -1085,7 +1105,7 @@ header p {
     $('#review').innerHTML=errors.length?`<h3>📖 Mots à revoir</h3><ul>${errors.map(w=>`<li><b>${esc(w.es)}</b> — ${esc(w.fr.join(' / '))} <span class="small muted">(${esc(w.doc)})</span></li>`).join('')}</ul>`:'<p>🎉 Aucun mot à revoir !</p>';
     $('#retryerrors').hidden=!errors.length;
     confetti()
-  }$('#play').onclick=()=>start();
+  }$('#play').onclick=()=>mode==='battle'?battleStart():start();
   $('#next').onclick=next;
   $('#skip').onclick=()=>{
     if(mode==='pairs'||finished||answered)return;
@@ -1105,6 +1125,68 @@ header p {
   $('#retryerrors').onclick=()=>start(shuffle(errors).map(w=>({
     ...w,direction:chooseDirection()
   })));
+
+  // Battle TNI : moteur indépendant des quatre modes V4.
+  let btime=5, bdeck=[], bi=0, bs=[0,0], bc=[0,0], br=[], bdeadline=0, btick=null, bdelay=null, bactive=false, bprevious=new Set(), bkey='', bopts=[], bfinished=false;
+  const B_TIE_MS=50;
+  $$('#btimes button').forEach(b=>b.onclick=()=>{btime=+b.dataset.btime;setChoices('#btimes','btime',btime);});
+  function battleClear(){clearInterval(btick);clearTimeout(bdelay);btick=bdelay=null;bactive=false;}
+  function battleStart(){
+    battleClear();
+    const words=allWords(), key=selectedSq+'|'+selectedDoc;
+    if(key!==bkey){bprevious.clear();bkey=key;}
+    const eligible=words.flatMap(w=> (dir==='mix'?['esfr','fres']:[dir]).map(d=>{
+      const s=sides(w,d), pool=[...new Map(words.map(x=>sides(x,d).a).filter(a=>!s.answers.some(v=>same(v,a))).map(a=>[normalize(a),a])).values()];
+      return {w,d,s,pool};
+    }).filter(x=>x.pool.length>=2));
+    const unique=[...new Map(shuffle(eligible).map(x=>[x.w.id,x])).values()];
+    if(!unique.length){$('#warning').textContent='Pas assez de traductions distinctes pour cette battle.';show('menu');return;}
+    bdeck=[...shuffle(unique.filter(x=>!bprevious.has(x.w.id))),...shuffle(unique.filter(x=>bprevious.has(x.w.id)))].slice(0,count==='all'?Infinity:+count);
+    bprevious=new Set(bdeck.map(x=>x.w.id));bi=0;bs=[0,0];bc=[0,0];bfinished=false;
+    $('#battleagain').hidden=true;$('#battleexit').textContent='🏠 Menu';show('battle');
+    $('#battleboards').innerHTML='';$('#battlehead').textContent='⚔️ ¡Batalla de palabras!';$('#battlemsg').textContent='';$('#battlefill').style.width='100%';
+    let n=3;function countdown(){ $('#battleprompt').textContent=n?String(n):'¡YA!';beep(n?440:880);if(n-- >0)bdelay=setTimeout(countdown,1000);else bdelay=setTimeout(battleQuestion,250); } countdown();
+  }
+  function battleQuestion(){
+    if(bi>=bdeck.length){battleEnd();return;}
+    const x=bdeck[bi];br=[null,null];bactive=false;
+    const opts=[x.s.a,...shuffle(x.pool).slice(0,2)];bopts=[shuffle(opts),shuffle(opts)];
+    if(bopts[0].every((v,i)=>v===bopts[1][i]))bopts[1].push(bopts[1].shift());
+    $('#battlehead').innerHTML=`<span class="pill">Mot ${bi+1} / ${bdeck.length}</span><b>⚔️ ¡Batalla!</b><span id="bclock" class="pill">${btime} s</span>`;
+    $('#battleprompt').innerHTML=`<div class="small">${x.d==='esfr'?'Traduis en français':'Traduce al español'}</div>${esc(x.s.q)}`;
+    $('#battlemsg').textContent='';
+    $('#battleboards').innerHTML=['Azul','Naranja'].map((name,p)=>`<div class="duelside ${p?'orange':'blue'}"><h2>${name}</h2><div class="duelscore">${bs[p]} puntos</div>${bopts[p].map((v,i)=>`<button class="duelopt" data-player="${p}" data-option="${i}">${esc(v)}</button>`).join('')}<div class="duelstatus" id="bstatus${p}">¡Vamos!</div></div>`).join('');
+    $$('#battle .duelopt').forEach(b=>{b.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();battleAnswer(b);});b.addEventListener('click',e=>{if(e.detail===0)battleAnswer(b);});});
+    bdeadline=performance.now()+btime*1000;bactive=true;
+    function tick(){const left=Math.max(0,bdeadline-performance.now());$('#bclock').textContent=Math.ceil(left/1000)+' s';$('#battlefill').style.width=(left/(btime*10))+'%';if(left<=0)battleResolve();} tick();btick=setInterval(tick,40);
+  }
+  function battleAnswer(b){
+    if(!bactive)return;const now=performance.now();if(now>=bdeadline){battleResolve();return;}
+    const p=+b.dataset.player,i=+b.dataset.option;if(br[p])return;
+    br[p]={i,t:now,ok:bdeck[bi].s.answers.some(a=>same(a,bopts[p][i]))};
+    b.classList.add('picked');$$(`#battle [data-player="${p}"]`).forEach(v=>v.disabled=true);$('#bstatus'+p).textContent='🔒 Réponse enregistrée';
+    if(br.every(Boolean))battleResolve();
+  }
+  function battleResolve(){
+    if(!bactive)return;bactive=false;clearInterval(btick);btick=null;
+    const good=br.map(r=>!!r?.ok);good.forEach((v,p)=>{if(v)bc[p]++;});let winners=[];
+    if(good[0]&&good[1])winners=Math.abs(br[0].t-br[1].t)<=B_TIE_MS?[0,1]:[br[0].t<br[1].t?0:1];else if(good[0])winners=[0];else if(good[1])winners=[1];
+    winners.forEach(p=>bs[p]++);
+    $$('#battle .duelopt').forEach(b=>{const p=+b.dataset.player,i=+b.dataset.option;b.disabled=true;if(bdeck[bi].s.answers.some(a=>same(a,bopts[p][i])))b.classList.add('right');else if(br[p]?.i===i)b.classList.add('wrong');});
+    for(let p=0;p<2;p++){$('#bstatus'+p).textContent=winners.includes(p)?'✓ +1 punto':good[p]?'✓ Correct':br[p]?'✗ Incorrect':'⏱ Temps écoulé';}
+    $$('#battle .duelscore').forEach((e,p)=>e.textContent=bs[p]+' puntos');
+    $('#battlemsg').textContent=winners.length===2?'¡Empate!':winners.length===0?'Sin punto':winners[0]===0?'¡Punto azul!':'¡Punto naranja!';beep(winners.length?880:260);
+    bi++;bdelay=setTimeout(battleQuestion,1500);
+  }
+  function battleEnd(){
+    battleClear();bfinished=true;const tie=bs[0]===bs[1], winner=bs[0]>bs[1]?0:1;
+    $('#battlehead').textContent='⚔️ Fin de la batalla';$('#battlefill').style.width='0%';$('#battleprompt').textContent=tie?'¡Empate!':winner===0?'🏆 ¡Victoria azul!':'🏆 ¡Victoria naranja!';$('#battlemsg').textContent='';
+    $('#battleboards').innerHTML=['Azul','Naranja'].map((name,p)=>{const participation=bc[p]===0?'0':tie?' +0,25':p===winner?'+0,50':'+0,25';return `<div class="duelside ${p?'orange':'blue'}"><h2>${name}</h2><div class="duelscore">${bs[p]} puntos</div><p>${bc[p]} / ${bdeck.length} bonnes réponses</p><div class="duelresult">${participation}</div><p>Participation orale</p></div>`;}).join('');
+    $('#battleagain').hidden=false;$('#battleexit').textContent='🏠 Modifier les paramètres / Menu';if(bs.some(Boolean)){confetti();beep(1040);}
+  }
+  $('#battleagain').onclick=battleStart;
+  $('#battleexit').onclick=()=>{if(!bfinished&&!confirm('Quitter la battle en cours ?'))return;battleClear();show('menu');updateMenu();};
+
   function confetti(){
     let c=$('#confetti'),ctx=c.getContext('2d');
     c.width=innerWidth;

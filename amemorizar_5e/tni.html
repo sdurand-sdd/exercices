@@ -446,7 +446,14 @@ header p {
 #battle .duelopt{display:block;width:100%;margin:10px 0;padding:16px 8px;border:3px solid transparent;border-radius:12px;background:white;color:#163b35;font:inherit;font-size:clamp(1.2rem,2.7vw,2rem);font-weight:750;touch-action:none;user-select:none;overflow-wrap:anywhere;cursor:pointer}
 #battle .duelopt:disabled{opacity:1;cursor:default} #battle .picked{border-color:#facc15;background:#fff3bd} #battle .right{background:#baf4c8;border-color:#16803d} #battle .wrong{background:#ffd1d1;border-color:#b91c1c}
 #battle .duelprompt{text-align:center;font-size:clamp(1.8rem,4vw,3rem);margin:8px 0;color:var(--text,inherit)}
-#battle .duelscore{font-size:2rem;font-weight:900} #battle .duelstatus{min-height:1.6em;font-weight:700} #battle .duelclock{font-size:2rem;font-weight:900;text-align:center} #battle .duelbar{height:12px;background:#d6e5dc;border-radius:10px;overflow:hidden} #battlefill{height:100%;background:#319c78;width:100%} #battle .panel{padding:14px} #battle .duelresult{font-size:1.6rem} #battle .actions{margin-top:12px}
+#battle .duelscore{font-size:2rem;font-weight:900} #battle .duelstatus{min-height:1.6em;font-weight:700} #battle .duelclock{font-size:2rem;font-weight:900;text-align:center} #battle .duelbar{height:12px;background:#d6e5dc;border-radius:10px;overflow:hidden} #battlefill{height:100%;background:#319c78;width:100%} #battle .panel{padding:14px} #battle .duelresult{font-size:1.6rem;font-weight:800} #battle .duellabel{font-size:1.15rem;font-weight:700} #battle .dueldivider{border-top:1px solid #ffffff55;margin:10px auto;width:85%} #battlemsg{font-size:1.25rem} #battle .actions{margin-top:12px}
+#battle .duelgrid.playing{grid-template-columns:minmax(0,35fr) minmax(0,30fr) minmax(0,35fr);align-items:stretch}
+#battle .duelcenter{background:#eee9d9;color:#123b36;border-radius:20px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:18px;gap:18px;min-width:0;overflow-wrap:anywhere}
+#battle .duelcenter .small{color:#615e53;font-size:1.1rem}
+#battle .duelword{font-size:clamp(1.7rem,3.8vw,3.5rem);line-height:1.15;font-weight:800}
+#battle .duelgrid.playing .duelopt{min-height:76px;font-size:clamp(1.15rem,2.4vw,2rem)}
+#battle .duelgrid.playing .duelstatus{min-height:3em}
+#baudio{width:20px;height:20px;accent-color:#319c78;vertical-align:middle}
 #bsettings{grid-column:1/-1} #modes{grid-template-columns:repeat(3,minmax(0,1fr))}
 </style>
      <!-- Statistiques de fréquentation — GoatCounter -->
@@ -598,7 +605,7 @@ header p {
       Sans chronomètre, à ton rythme.
      </p>
     </div>
-    <div class="panel" id="bsettings" hidden><h2>⚔️ Temps par mot</h2><div class="chips" id="btimes"><button class="chip" data-btime="3">3 s</button><button class="chip on" data-btime="5">5 s</button><button class="chip" data-btime="8">8 s</button><button class="chip" data-btime="10">10 s</button></div><p class="small">Premier mot correct : 1 point · Égalité à 50 ms : 1 point chacun.</p></div>
+    <div class="panel" id="bsettings" hidden><h2>⚔️ Temps par mot</h2><div class="chips" id="btimes"><button class="chip" data-btime="3">3 s</button><button class="chip on" data-btime="5">5 s</button><button class="chip" data-btime="8">8 s</button><button class="chip" data-btime="10">10 s</button></div><p class="small">Bonne réponse : +2 points · Rapidité : +1 point · Égalité à 50 ms : +3 points chacun.</p><label><input type="checkbox" id="baudio" checked> 🔊 Lecture automatique (français / espagnol)</label></div>
     <button class="btn play" id="play">
      ¡VAMOS! 🚀
     </button>
@@ -1127,10 +1134,14 @@ header p {
   })));
 
   // Battle TNI : moteur indépendant des quatre modes V4.
-  let btime=5, bdeck=[], bi=0, bs=[0,0], bc=[0,0], br=[], bdeadline=0, btick=null, bdelay=null, bactive=false, bprevious=new Set(), bkey='', bopts=[], bfinished=false;
+  let btime=5, bdeck=[], bi=0, bs=[0,0], bc=[0,0], br=[], bdeadline=0, btick=null, bdelay=null, bactive=false, bprevious=new Set(), bkey='', bopts=[], bfinished=false, bnone=0, bfast=[0,0];
   const B_TIE_MS=50;
   $$('#btimes button').forEach(b=>b.onclick=()=>{btime=+b.dataset.btime;setChoices('#btimes','btime',btime);});
-  function battleClear(){clearInterval(btick);clearTimeout(bdelay);btick=bdelay=null;bactive=false;}
+  function battleSpeak(x){
+    if(!$('#baudio').checked || !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window))return;
+    try{const synth=window.speechSynthesis;synth.cancel();const u=new SpeechSynthesisUtterance(x.s.q);u.lang=x.d==='esfr'?'es-ES':'fr-FR';const voices=synth.getVoices();const v=voices.find(v=>v.lang.replace('_','-').toLowerCase()===u.lang.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(u.lang.slice(0,2)));if(v)u.voice=v;u.rate=0.95;synth.speak(u);}catch(e){console.warn('Lecture indisponible',e);}
+  }
+  function battleClear(){if('speechSynthesis' in window)window.speechSynthesis.cancel();clearInterval(btick);clearTimeout(bdelay);btick=bdelay=null;bactive=false;}
   function battleStart(){
     battleClear();
     const words=allWords(), key=selectedSq+'|'+selectedDoc;
@@ -1142,9 +1153,9 @@ header p {
     const unique=[...new Map(shuffle(eligible).map(x=>[x.w.id,x])).values()];
     if(!unique.length){$('#warning').textContent='Pas assez de traductions distinctes pour cette battle.';show('menu');return;}
     bdeck=[...shuffle(unique.filter(x=>!bprevious.has(x.w.id))),...shuffle(unique.filter(x=>bprevious.has(x.w.id)))].slice(0,count==='all'?Infinity:+count);
-    bprevious=new Set(bdeck.map(x=>x.w.id));bi=0;bs=[0,0];bc=[0,0];bfinished=false;
+    bprevious=new Set(bdeck.map(x=>x.w.id));bi=0;bs=[0,0];bc=[0,0];bfast=[0,0];bnone=0;bfinished=false;
     $('#battleagain').hidden=true;$('#battleexit').textContent='🏠 Menu';show('battle');
-    $('#battleboards').innerHTML='';$('#battlehead').textContent='⚔️ ¡Batalla de palabras!';$('#battlemsg').textContent='';$('#battlefill').style.width='100%';
+    $('#battleboards').classList.remove('playing');$('#battleprompt').hidden=false;$('#battleboards').innerHTML='';$('#battlehead').textContent='⚔️ ¡Batalla de palabras!';$('#battlemsg').textContent='';$('#battlefill').style.width='100%';
     let n=3;function countdown(){ $('#battleprompt').textContent=n?String(n):'¡YA!';beep(n?440:880);if(n-- >0)bdelay=setTimeout(countdown,1000);else bdelay=setTimeout(battleQuestion,250); } countdown();
   }
   function battleQuestion(){
@@ -1153,11 +1164,12 @@ header p {
     const opts=[x.s.a,...shuffle(x.pool).slice(0,2)];bopts=[shuffle(opts),shuffle(opts)];
     if(bopts[0].every((v,i)=>v===bopts[1][i]))bopts[1].push(bopts[1].shift());
     $('#battlehead').innerHTML=`<span class="pill">Mot ${bi+1} / ${bdeck.length}</span><b>⚔️ ¡Batalla!</b><span id="bclock" class="pill">${btime} s</span>`;
-    $('#battleprompt').innerHTML=`<div class="small">${x.d==='esfr'?'Traduis en français':'Traduce al español'}</div>${esc(x.s.q)}`;
+    $('#battleprompt').hidden=true;$('#battleboards').classList.add('playing');
     $('#battlemsg').textContent='';
-    $('#battleboards').innerHTML=['Azul','Naranja'].map((name,p)=>`<div class="duelside ${p?'orange':'blue'}"><h2>${name}</h2><div class="duelscore">${bs[p]} puntos</div>${bopts[p].map((v,i)=>`<button class="duelopt" data-player="${p}" data-option="${i}">${esc(v)}</button>`).join('')}<div class="duelstatus" id="bstatus${p}">¡Vamos!</div></div>`).join('');
+    const panels=['Azul','Naranja'].map((name,p)=>`<div class="duelside ${p?'orange':'blue'}"><h2>${name}</h2><div class="duelscore">${bs[p]} ${bs[p]===1?'punto':'puntos'}</div>${bopts[p].map((v,i)=>`<button class="duelopt" data-player="${p}" data-option="${i}">${esc(v)}</button>`).join('')}<div class="duelstatus" id="bstatus${p}">¡Vamos!</div></div>`);
+    $('#battleboards').innerHTML=panels[0]+`<div class="duelcenter"><div class="small">${x.d==='esfr'?'Traduis en français':'Traduis en espagnol'}</div><div class="duelword">${esc(x.s.q)}</div></div>`+panels[1];
     $$('#battle .duelopt').forEach(b=>{b.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();battleAnswer(b);});b.addEventListener('click',e=>{if(e.detail===0)battleAnswer(b);});});
-    bdeadline=performance.now()+btime*1000;bactive=true;
+    bdeadline=performance.now()+btime*1000;bactive=true;battleSpeak(x);
     function tick(){const left=Math.max(0,bdeadline-performance.now());$('#bclock').textContent=Math.ceil(left/1000)+' s';$('#battlefill').style.width=(left/(btime*10))+'%';if(left<=0)battleResolve();} tick();btick=setInterval(tick,40);
   }
   function battleAnswer(b){
@@ -1168,20 +1180,21 @@ header p {
     if(br.every(Boolean))battleResolve();
   }
   function battleResolve(){
-    if(!bactive)return;bactive=false;clearInterval(btick);btick=null;
+    if(!bactive)return;bactive=false;if('speechSynthesis' in window)window.speechSynthesis.cancel();clearInterval(btick);btick=null;
     const good=br.map(r=>!!r?.ok);good.forEach((v,p)=>{if(v)bc[p]++;});let winners=[];
     if(good[0]&&good[1])winners=Math.abs(br[0].t-br[1].t)<=B_TIE_MS?[0,1]:[br[0].t<br[1].t?0:1];else if(good[0])winners=[0];else if(good[1])winners=[1];
-    winners.forEach(p=>bs[p]++);
+    if(!winners.length)bnone++;
+    good.forEach((v,p)=>{if(v)bs[p]+=2;});winners.forEach(p=>{bs[p]++;bfast[p]++;});
     $$('#battle .duelopt').forEach(b=>{const p=+b.dataset.player,i=+b.dataset.option;b.disabled=true;if(bdeck[bi].s.answers.some(a=>same(a,bopts[p][i])))b.classList.add('right');else if(br[p]?.i===i)b.classList.add('wrong');});
-    for(let p=0;p<2;p++){$('#bstatus'+p).textContent=winners.includes(p)?'✓ +1 punto':good[p]?'✓ Correct':br[p]?'✗ Incorrect':'⏱ Temps écoulé';}
-    $$('#battle .duelscore').forEach((e,p)=>e.textContent=bs[p]+' puntos');
-    $('#battlemsg').textContent=winners.length===2?'¡Empate!':winners.length===0?'Sin punto':winners[0]===0?'¡Punto azul!':'¡Punto naranja!';beep(winners.length?880:260);
+    for(let p=0;p<2;p++){$('#bstatus'+p).textContent=winners.includes(p)?'✓ +3 pts (2 + 1 rapidité)':good[p]?'✓ +2 pts':br[p]?'✗ Incorrect':'⏱ Temps écoulé';}
+    $$('#battle .duelscore').forEach((e,p)=>e.textContent=bs[p]+(bs[p]===1?' punto':' puntos'));
+    $('#battlemsg').textContent=winners.length===2?'⚡ Bonus rapidité : les deux !':winners.length===0?'Sin punto':winners[0]===0?'⚡ Bonus azul':'⚡ Bonus naranja';beep(winners.length?880:260);
     bi++;bdelay=setTimeout(battleQuestion,1500);
   }
   function battleEnd(){
-    battleClear();bfinished=true;const tie=bs[0]===bs[1], winner=bs[0]>bs[1]?0:1;
-    $('#battlehead').textContent='⚔️ Fin de la batalla';$('#battlefill').style.width='0%';$('#battleprompt').textContent=tie?'¡Empate!':winner===0?'🏆 ¡Victoria azul!':'🏆 ¡Victoria naranja!';$('#battlemsg').textContent='';
-    $('#battleboards').innerHTML=['Azul','Naranja'].map((name,p)=>{const participation=bc[p]===0?'0':tie?' +0,25':p===winner?'+0,50':'+0,25';return `<div class="duelside ${p?'orange':'blue'}"><h2>${name}</h2><div class="duelscore">${bs[p]} puntos</div><p>${bc[p]} / ${bdeck.length} bonnes réponses</p><div class="duelresult">${participation}</div><p>Participation orale</p></div>`;}).join('');
+    battleClear();bfinished=true;$('#battleboards').classList.remove('playing');$('#battleprompt').hidden=false;const tie=bs[0]===bs[1]&&bc[0]===bc[1], winner=bs[0]===bs[1]?(bc[0]>bc[1]?0:1):(bs[0]>bs[1]?0:1);
+    $('#battlehead').textContent='⚔️ Fin de la batalla';$('#battlefill').style.width='0%';$('#battleprompt').textContent=tie?'¡Empate!':winner===0?'🏆 ¡Victoria azul!':'🏆 ¡Victoria naranja!';$('#battlemsg').textContent=bnone===0?'Toutes les questions ont reçu au moins une bonne réponse':`${bnone} question${bnone===1?'':'s'} sans bonne réponse`;
+    $('#battleboards').innerHTML=['Azul','Naranja'].map((name,p)=>{const participation=bc[p]===0?'0':tie?' +0,25':p===winner?'+0,50':'+0,25';return `<div class="duelside ${p?'orange':'blue'}"><h2>${name}</h2><div class="duelscore">${bs[p]} / ${3*bdeck.length} pts</div><div class="duellabel">Score total</div><div>${2*bc[p]} pts bonnes réponses + ${bfast[p]} pts rapidité</div><div>${bfast[p]} / ${bdeck.length} duels remportés</div><div class="dueldivider"></div><div class="duelresult">${bc[p]} / ${bdeck.length}</div><div class="duellabel">Bonnes réponses</div><div>${Math.round(100*bc[p]/bdeck.length)} % de réussite</div><div class="dueldivider"></div><div class="duelscore">${participation}</div><div class="duellabel">Participation orale</div></div>`;}).join('');
     $('#battleagain').hidden=false;$('#battleexit').textContent='🏠 Modifier les paramètres / Menu';if(bs.some(Boolean)){confetti();beep(1040);}
   }
   $('#battleagain').onclick=battleStart;

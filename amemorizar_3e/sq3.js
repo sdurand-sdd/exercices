@@ -61,6 +61,22 @@ window.AMEM_BANKS[3] = {
         [
           "la canción",
           "la chanson"
+        ],
+        [
+          "el tabaco",
+          "le tabac"
+        ],
+        [
+          "la caña de azúcar",
+          "la canne à sucre"
+        ],
+        [
+          "el ron",
+          "le rhum"
+        ],
+        [
+          "la isla",
+          "l'île"
         ]
       ]
     },

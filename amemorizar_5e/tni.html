@@ -1139,7 +1139,7 @@ header p {
   $$('#btimes button').forEach(b=>b.onclick=()=>{btime=+b.dataset.btime;setChoices('#btimes','btime',btime);});
   function battleSpeak(x){
     if(!$('#baudio').checked || !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window))return;
-    try{const synth=window.speechSynthesis;synth.cancel();const u=new SpeechSynthesisUtterance(x.s.q);u.lang=x.d==='esfr'?'es-ES':'fr-FR';const voices=synth.getVoices();const v=voices.find(v=>v.lang.replace('_','-').toLowerCase()===u.lang.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(u.lang.slice(0,2)));if(v)u.voice=v;u.rate=0.95;synth.speak(u);}catch(e){console.warn('Lecture indisponible',e);}
+    try{const synth=window.speechSynthesis;synth.cancel();const u=new SpeechSynthesisUtterance(x.s.q);u.lang=x.d==='esfr'?'es-ES':'fr-FR';const voices=synth.getVoices();const preferred=u.lang==='es-ES'?'Google español':'Microsoft Julie - French (France)';const v=voices.find(v=>(v.name===preferred||v.voiceURI===preferred)&&v.lang.replace('_','-').toLowerCase()===u.lang.toLowerCase())||voices.find(v=>v.lang.replace('_','-').toLowerCase()===u.lang.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(u.lang.slice(0,2)));if(v)u.voice=v;u.rate=0.95;synth.speak(u);}catch(e){console.warn('Lecture indisponible',e);}
   }
   function battleClear(){if('speechSynthesis' in window)window.speechSynthesis.cancel();clearInterval(btick);clearTimeout(bdelay);btick=bdelay=null;bactive=false;}
   function battleStart(){

@@ -111,7 +111,7 @@ input.name:focus{border-color:var(--yellow)}
 .verb small{display:block;font-size:1rem;font-weight:400;color:#8a6a7a}
 .line{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px;flex-wrap:wrap}
 .pron{font-size:clamp(1.3rem,5vw,1.8rem);font-weight:600;color:#b3261e}
-#ans{font:inherit;font-size:clamp(1.5rem,6vw,2.2rem);font-weight:700;color:var(--violet);width:min(100%,320px);text-align:center;
+#ans{font:inherit;font-size:clamp(1.5rem,6vw,2.2rem);font-weight:700;color:var(--violet);width:min(100%,460px);text-align:center;
   border:0;border-bottom:5px dashed #e6c9d5;outline:none;padding:4px 8px;background:transparent}
 #ans:focus{border-bottom-color:var(--orange)}
 .blank{font-size:clamp(1.5rem,6vw,2.2rem);font-weight:700;color:#e6c9d5}
@@ -208,6 +208,7 @@ td.pts{font-weight:700;color:#b3261e;text-align:center}
   .options{gap:10px}
   .opt{padding:13px 6px}
 }
+[hidden]{display:none!important}
 </style>
   
 <!-- Compteur de visites GoatCounter -->
@@ -474,7 +475,10 @@ const CATS={
   uir:{name:'Type destruir',ex:'-uir → -uy-',color:'#14b8a6',pts:2},
   irr:{name:'Irréguliers',ex:'ser, ir, tener…',color:'#ef4444',pts:3}
 };
+const PC_CATS={pc_reg:{name:'Participes réguliers',ex:'hablar, tener, leer',color:'#22d38a',pts:1},pc_irr:{name:'Participes irréguliers',ex:'abrir, hacer, poner',color:'#ef4444',pts:3},pc_der:{name:'Dérivés des irréguliers',ex:'descubrir, proponer, devolver',color:'#ff9f1c',pts:3}};
+Object.assign(CATS,PC_CATS);
 const TENSES={
+  pc:{fr:'Passé composé',es:'Pretérito perfecto compuesto',pts:1,color:'#b45309'},
   pres:{fr:'Présent de l\'indicatif',es:'Presente de indicativo',pts:0,color:'#8b5cf6'},
   impf:{fr:'Imparfait',es:'Pretérito imperfecto',pts:0,color:'#0ea5e9'},
   pret:{fr:'Passé simple',es:'Pretérito indefinido',pts:1,color:'#e11d48'},
@@ -497,6 +501,15 @@ for(const cat in DATA) DATA[cat].split(',').map(s=>s.trim()).filter(Boolean).for
 });
 for(const inf in IRR) VERBS.push({inf,fr:IRR[inf].fr,cat:'irr',irr:IRR[inf]});
 
+const PP={abrir:'abierto',cubrir:'cubierto',decir:'dicho',escribir:'escrito',hacer:'hecho',morir:'muerto',poner:'puesto',romper:'roto',ver:'visto',volver:'vuelto',entreabrir:'entreabierto',descubrir:'descubierto',recubrir:'recubierto',contradecir:'contradicho',predecir:'predicho',describir:'descrito',inscribir:'inscrito',reescribir:'reescrito',deshacer:'deshecho',rehacer:'rehecho',componer:'compuesto',proponer:'propuesto',imponer:'impuesto',disponer:'dispuesto',suponer:'supuesto',exponer:'expuesto',prever:'previsto',devolver:'devuelto',envolver:'envuelto',resolver:'resuelto'};
+const PP_BASE=new Set('abrir cubrir decir escribir hacer morir poner romper ver volver'.split(' '));
+const EXTRA_PP={cubrir:'couvrir',entreabrir:'entrouvrir',descubrir:'découvrir',recubrir:'recouvrir',contradecir:'contredire',predecir:'prédire',inscribir:'inscrire',reescribir:'réécrire',deshacer:'défaire',rehacer:'refaire',componer:'composer',proponer:'proposer',imponer:'imposer',disponer:'disposer',suponer:'supposer',exponer:'exposer',prever:'prévoir',envolver:'envelopper'};
+for(const [inf,fr] of Object.entries(EXTRA_PP)) if(!VERBS.some(v=>v.inf===inf)) VERBS.push({inf,fr,cat:PP_BASE.has(inf)?'pc_irr':'pc_der',pcOnly:true});
+const pcCat=v=>PP_BASE.has(v.inf)?'pc_irr':PP[v.inf]?'pc_der':'pc_reg';
+const catFor=(v,t)=>t==='pc'?pcCat(v):v.cat;
+const HABER=['he','has','ha','hemos','habéis','han'];
+function regularPP(inf){const s=inf.slice(0,-2);return s+(inf.endsWith('ar')?'ado':/[aeo]$/.test(s)?'ído':'ido')}
+function participle(v){return PP[v.inf]||regularPP(v.inf)}
 /* =====================================================================
    MOTEUR DE CONJUGAISON
    ===================================================================== */
@@ -564,6 +577,7 @@ function conj(v,t,p){
   const I=v.irr||{},g=grp(v.inf);
   if(Array.isArray(I[t])) return I[t][p];
   switch(t){
+    case 'pc': return HABER[p]+' '+participle(v);
     case 'pres':case 'impf':case 'pret':
       if(t==='pret'&&v.cat==='zc'&&/ducir$/.test(v.inf))
         return v.inf.slice(0,-3)+'j'+['e','iste','o','imos','isteis','eron'][p];
@@ -586,6 +600,7 @@ function conj(v,t,p){
   }
 }
 function alternatives(v,t,p){
+  if(t==='pc'&&v.inf==='imprimir') return [HABER[p]+' impreso'];
   if(t==='subjimpf'){
     const b=conj(v,'pret',5).slice(0,-3);
     if(p===3) return [b.slice(0,-1)+(b.slice(-1)==='a'?'á':'é')+'semos'];
@@ -594,10 +609,11 @@ function alternatives(v,t,p){
   if(t==='imper'&&p===3&&v.irr&&v.irr.altNos) return [v.irr.altNos];
   return [];
 }
-const canTense=(v,t)=>!(t==='imper'&&v.irr&&v.irr.noImp);
+const canTense=(v,t)=>(!v.pcOnly||t==='pc')&&!(t==='imper'&&v.irr&&v.irr.noImp);
 
 /* ---------- Étiquettes et règles ---------- */
-function subLabel(v){
+function subLabel(v,t){
+  if(t==='pc'||v.pcOnly) return PC_CATS[pcCat(v)].name;
   const g=grp(v.inf),inf=v.inf;
   switch(v.cat){
     case 'dipht':{
@@ -626,12 +642,14 @@ function subLabel(v){
   }
 }
 // Étiquette courte (niveaux Confirmé et Expert) : seulement la famille du verbe
-function family(v){
+function family(v,t){
+  if(t==='pc') return {name:PC_CATS[pcCat(v)].name,color:PC_CATS[pcCat(v)].color};
   const c=['ortho','zc','uir'].includes(v.cat)?'ortho':v.cat;
   const names={reg:'Régulier',ortho:'Modification orthographique',dipht:'Diphtongue',affai:'Affaiblissement',alt:'Alternance',irr:'Irrégulier'};
   return {name:names[c],color:CATS[c].color};
 }
-function rule(v){
+function rule(v,t){
+  if(t==='pc'||v.pcOnly) return 'Haber au présent + participe passé invariable : '+v.inf+' → '+participle(v)+(v.inf==='imprimir'?' / impreso':'')+'.';
   const g=grp(v.inf),inf=v.inf;
   switch(v.cat){
     case 'reg': return 'Verbe régulier : radical + terminaison du groupe -'+g+'.';
@@ -664,6 +682,7 @@ function rule(v){
 
 /* ---------- Réglages & menu ---------- */
 let settings=Object.assign({name:'',mode:'train',level:1,tenses:['pres'],cats:['reg','dipht']},store.get('cj_settings',{}));
+settings.tenses=settings.tenses.filter(t=>t in TENSES);
 settings.cats=settings.cats.filter(c=>c in CATS);if(!settings.cats.length) settings.cats=['reg'];delete settings.vos;
 const recKey=()=>`cj_rec_${settings.mode}_${settings.level}_${[...settings.tenses].sort().join('-')}_${[...settings.cats].sort().join('-')}`;
 
@@ -674,23 +693,27 @@ function buildChips(){
     +`<button class="chip all" id="allC">Tous les types</button>`;
   $$('#tenses [data-t]').forEach(b=>b.onclick=()=>{toggle('tenses',b.dataset.t);sfx.click()});
   $$('#cats [data-c]').forEach(b=>b.onclick=()=>{toggle('cats',b.dataset.c);sfx.click()});
-  $('#allT').onclick=()=>{settings.tenses=settings.tenses.length===8?['pres']:Object.keys(TENSES);renderMenu();sfx.click()};
-  $('#allC').onclick=()=>{settings.cats=settings.cats.length===Object.keys(CATS).length?['reg']:Object.keys(CATS);renderMenu();sfx.click()};
+  $('#allT').onclick=()=>{settings.tenses=settings.tenses.length===Object.keys(TENSES).length?['pres']:Object.keys(TENSES);if(settings.tenses.includes('pc')&&!settings.cats.some(c=>c.startsWith('pc_'))) settings.cats.push(...Object.keys(PC_CATS));renderMenu();sfx.click()};
+  $('#allC').onclick=()=>{settings.cats=activeCats().every(c=>settings.cats.includes(c))?settings.cats.filter(c=>!activeCats().includes(c)).concat(activeCats().slice(0,1)):Array.from(new Set([...settings.cats,...activeCats()]));renderMenu();sfx.click()};
 }
-function toggle(key,val){settings[key]=settings[key].includes(val)?settings[key].filter(x=>x!==val):[...settings[key],val];renderMenu()}
+function toggle(key,val){settings[key]=settings[key].includes(val)?settings[key].filter(x=>x!==val):[...settings[key],val];if(key==='tenses'&&val==='pc'&&settings.tenses.includes('pc')&&!settings.cats.some(c=>c.startsWith('pc_'))) settings.cats.push(...Object.keys(PC_CATS));renderMenu()}
+function activeCats(){return Object.keys(CATS).filter(c=>c.startsWith('pc_')?settings.tenses.includes('pc'):settings.tenses.some(t=>t!=='pc'))}
+function eligible(v,t,cats){return canTense(v,t)&&cats.includes(catFor(v,t))}
 function renderMenu(){
+  const active=activeCats();
+  $$('#cats [data-c]').forEach(b=>b.hidden=!active.includes(b.dataset.c));
   $('#name').value=settings.name||'';
   $$('#modes .choice').forEach(b=>b.classList.toggle('on',b.dataset.mode===settings.mode));
   $$('#levels .choice').forEach(b=>b.classList.toggle('on',+b.dataset.level===settings.level));
   $$('#tenses [data-t]').forEach(b=>b.classList.toggle('on',settings.tenses.includes(b.dataset.t)));
   $$('#cats [data-c]').forEach(b=>b.classList.toggle('on',settings.cats.includes(b.dataset.c)));
-  $('#allT').classList.toggle('on',settings.tenses.length===8);
-  $('#allC').classList.toggle('on',settings.cats.length===Object.keys(CATS).length);
-  const n=VERBS.filter(v=>settings.cats.includes(v.cat)).length;
+  $('#allT').classList.toggle('on',settings.tenses.length===Object.keys(TENSES).length);
+  $('#allC').classList.toggle('on',activeCats().length>0&&activeCats().every(c=>settings.cats.includes(c)));
+  const n=VERBS.filter(v=>settings.tenses.some(t=>eligible(v,t,settings.cats))).length;
   $('#verbCount').textContent=n+' verbe'+(n>1?'s':'')+' sélectionné'+(n>1?'s':'');
   let warn='';
   if(!settings.tenses.length) warn='Choisis au moins un temps 😉';
-  else if(!settings.cats.length) warn='Choisis au moins un type de verbe 😉';
+  else if(!n) warn='Choisis au moins un type de verbe 😉';
   $('#warn').textContent=warn;$('#playBtn').disabled=!!warn;
   const r=store.get(recKey(),null);
   $('#menuRecord').textContent=r?`🏅 Record pour ces réglages : ${r.score} pts (${r.name||'anonyme'})`:'🏅 Pas encore de record pour ces réglages';
@@ -796,15 +819,17 @@ function tick(){
 }
 function makeQ(){
   for(let tries=0;tries<60;tries++){
-    const t=pick(G.tenses),cat=pick(G.cats);
-    const pool=VERBS.filter(v=>v.cat===cat&&canTense(v,t));
+    const pairs=G.tenses.flatMap(t=>G.cats.map(cat=>({t,cat}))).filter(({t,cat})=>VERBS.some(v=>eligible(v,t,[cat])));
+    if(!pairs.length) return null;
+    const {t,cat}=pick(pairs);
+    const pool=VERBS.filter(v=>eligible(v,t,[cat]));
     if(!pool.length) continue;
     const v=pick(pool);
     const persons=t==='imper'?[1,2,3,4,5]:[0,1,2,3,4,5];
     const p=pick(persons),key=v.inf+t+p;
     if(key===G.last&&tries<50) continue;
     G.last=key;
-    const pts=(CATS[v.cat].pts+TENSES[t].pts)*LEVELS[G.level].mult;
+    const pts=(CATS[catFor(v,t)].pts+TENSES[t].pts)*LEVELS[G.level].mult;
     return {v,t,p,ans:conj(v,t,p),alts:alternatives(v,t,p),pts};
   }
   return null;
@@ -812,15 +837,15 @@ function makeQ(){
 function distractors(q){
   const seen=new Set([q.ans,...q.alts]),pri=[],sec=[];
   const add=(arr,x)=>{if(x&&!seen.has(x)){seen.add(x);arr.push(x)}};
-  add(pri,conj({inf:q.v.inf,cat:'reg'},q.t,q.p));             // forme « régularisée » (erreur typique)
+  add(pri,q.t==='pc'?HABER[q.p]+' '+regularPP(q.v.inf):conj({inf:q.v.inf,cat:'reg'},q.t,q.p));             // forme « régularisée » (erreur typique)
   if(q.v.cat==='dipht'||q.v.cat==='affai'||q.v.cat==='alt'){                       // diphtongue mal placée
     const other=[0,1,2,3,4,5].filter(x=>x!==q.p&&!(q.t==='imper'&&x===0));
     add(pri,conj(q.v,q.t,pick(other)));
   }
-  add(pri,deacc(q.ans));                                          // oubli d'accent
+  if(q.t!=='pc') add(pri,deacc(q.ans));                                          // oubli d'accent
   let pers=shuffle([0,1,2,3,4,5].filter(x=>x!==q.p&&!(q.t==='imper'&&x===0)));
   pers.forEach(x=>add(sec,conj(q.v,q.t,x)));
-  shuffle(Object.keys(TENSES).filter(t=>t!==q.t&&!(t==='imper'&&(q.p===0||!canTense(q.v,t))))).forEach(t=>add(sec,conj(q.v,t,q.p)));
+  shuffle(Object.keys(TENSES).filter(t=>t!==q.t&&canTense(q.v,t)&&!(t==='imper'&&(q.p===0||!canTense(q.v,t))))).forEach(t=>add(sec,conj(q.v,t,q.p)));
   const out=[...shuffle(pri).slice(0,2),...sec].slice(0,3);
   return shuffle([q.ans,...out]);
 }
@@ -832,8 +857,8 @@ function nextQ(){
   $('#tense').innerHTML=`${T.fr}<small>${T.es}</small>`;$('#tense').style.background=T.color;
   $('#ptag').textContent=`+${q.pts} pt${q.pts>1?'s':''}`;
   const cc=$('#catchip');
-  if(G.level===1){cc.textContent=subLabel(q.v);cc.style.background=CATS[q.v.cat].color}
-  else{const f=family(q.v);cc.textContent=f.name;cc.style.background=f.color}
+  if(G.level===1){cc.textContent=subLabel(q.v,q.t);cc.style.background=CATS[catFor(q.v,q.t)].color}
+  else{const f=family(q.v,q.t);cc.textContent=f.name;cc.style.background=f.color}
   $('#verb').innerHTML=`${esc(q.v.inf)}<small>${esc(q.v.fr)}</small>`;
   $('#pron').textContent=q.t==='imper'?PRON_IMP[q.p]:PRON[q.p];
   $('#qcard').classList.remove('good','bad');$('#feedback').innerHTML='';$('#feedback').className='feedback';
@@ -855,6 +880,7 @@ function answer(given,btn){
   G.answered=true;G.locked=true;$('#ans').disabled=true;
   if(G.level===1) $$('#options .opt').forEach(b=>{if(b.dataset.v===q.ans) b.classList.add('right');else if(b===btn) b.classList.add('wrong')});
   if(res!=='bad'){
+    if(res==='accent') G.errors.push({q,given:g,accent:true});
     G.score+=q.pts;G.streak++;G.good++;G.best=Math.max(G.best,G.streak);
     $('#qcard').classList.add('good');
     $('#catchip').classList.remove('hidden');
@@ -872,7 +898,7 @@ function answer(given,btn){
     G.streak=0;G.bad++;G.errors.push({q,given:g});
     $('#qcard').classList.add('bad');$('#catchip').classList.remove('hidden');
     $('#feedback').className='feedback bad';
-    $('#feedback').innerHTML=`La bonne réponse : <b>${esc(q.ans)}</b><span class="rule">💡 ${esc(subLabel(q.v))} — ${esc(rule(q.v))}</span>`;
+    $('#feedback').innerHTML=`La bonne réponse : <b>${esc(q.ans)}</b><span class="rule">💡 ${esc(subLabel(q.v,q.t))} — ${esc(rule(q.v,q.t))}</span>`;
     sfx.bad();updateHud(false);
     $('#nextBtn').style.display='';
     G.locked=false; // on autorise « Suivant »
@@ -885,7 +911,7 @@ function skip(){
   G.answered=true;G.streak=0;updateHud(false);
   $('#catchip').classList.remove('hidden');$('#ans').disabled=true;
   $('#feedback').className='feedback';
-  $('#feedback').innerHTML=`La réponse était <b>${esc(G.q.ans)}</b><span class="rule">💡 ${esc(subLabel(G.q.v))} — ${esc(rule(G.q.v))}</span>`;
+  $('#feedback').innerHTML=`La réponse était <b>${esc(G.q.ans)}</b><span class="rule">💡 ${esc(subLabel(G.q.v,G.q.t))} — ${esc(rule(G.q.v,G.q.t))}</span>`;
   $('#nextBtn').style.display='';
 }
 function floatText(txt){
@@ -920,8 +946,8 @@ function endGame(){
   else if(old) rec=`<div style="margin-top:8px;opacity:.85">Record à battre : ${old.score} pts</div>`;
   $('#endRec').innerHTML=rec;
   const errs=G.errors.slice(-12);
-  $('#review').innerHTML=errs.length?`<h3>📝 À revoir</h3><ul>${errs.map(({q,given})=>
-    `<li><b>${esc(q.v.inf)}</b> · ${TENSES[q.t].fr} · ${q.t==='imper'?PRON_IMP[q.p]:PRON[q.p].split(' / ')[0]} → <span class="ok">${esc(q.ans)}</span> &nbsp;<span class="ko">${esc(given)}</span><br><small>${esc(subLabel(q.v))}</small></li>`).join('')}</ul>`
+  $('#review').innerHTML=errs.length?`<h3>📝 À revoir</h3><ul>${errs.map(({q,given,accent})=>
+    `<li><b>${esc(q.v.inf)}</b> · ${TENSES[q.t].fr} · ${q.t==='imper'?PRON_IMP[q.p]:PRON[q.p].split(' / ')[0]} → <span class="ok">${esc(q.ans)}</span> &nbsp;<span class="ko">${esc(given)}</span><br><small>${accent?"Accent à revoir · ":""}${esc(subLabel(q.v,q.t))}</small></li>`).join('')}</ul>`
     :(total?'<p style="text-align:center">✨ ¡Ningún error! Bravo !</p>':'');
   show('end');sfx.end();
   if(G.score>0) setTimeout(()=>confetti(rec.includes('Nuevo')||!G.bad?260:110),200);
@@ -981,7 +1007,8 @@ function verbTable(v,filter){
     <p style="margin-top:0"><span class="catchip" style="background:${CATS[v.cat].color};margin:0">${esc(subLabel(v))}</span></p>
     <p style="font-size:.92rem;color:#5a3a4a">💡 ${esc(rule(v))}</p><div class="ctable">`;
   for(const t in TENSES){
-    if(!canTense(v,t)){html+=`<div><b>${TENSES[t].fr}</b><span>(pas d'impératif courant)</span></div>`;continue}
+    if(v.pcOnly&&t!=='pc') continue;
+     if(!canTense(v,t)){html+=`<div><b>${TENSES[t].fr}</b><span>(pas d'impératif courant)</span></div>`;continue}
     const ps=t==='imper'?[1,2,3,4,5]:[0,1,2,3,4,5];
     html+=`<div><b>${TENSES[t].fr}</b>${ps.map(p=>{
       const alt=alternatives(v,t,p);

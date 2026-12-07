@@ -622,7 +622,7 @@ header p {
   const normalize=s=>String(s).trim().toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,"'").replace(/[‐‑–—]/g,'-').replace(/\s+/g,' ');
   const clean=s=>normalize(s).replace(/^(le |la |les |l'|un |une |des )/,'');
   const same=(a,b)=>normalize(a)===normalize(b);
-  let bank=null,selectedSq=3,selectedDoc='all',mode='flash',dir='esfr',count='20',speed='train',deck=[],idx=0,points=0,correct=0,errors=[],streak=0,maxStreak=0,answered=false,flipped=false,round=[],pairLeft=null,pairRight=null,matched=0,clock=null,seconds=180,muted=false,actx=null,loadSerial=0,reviewing=false;
+  let bank=null,selectedSq=3,selectedDocs=null,mode='flash',dir='esfr',count='20',speed='train',deck=[],idx=0,points=0,correct=0,errors=[],streak=0,maxStreak=0,answered=false,flipped=false,round=[],pairLeft=null,pairRight=null,matched=0,clock=null,seconds=180,muted=false,actx=null,loadSerial=0,reviewing=false;
   const beep=(f=660)=>{
     if(muted)return;
     try{
@@ -647,7 +647,7 @@ header p {
   }function getDocs(){
     return bank?.documents||[]
   }function allWords(){
-    return getDocs().filter(d=>selectedDoc==='all'||d.id===selectedDoc).flatMap(d=>(d.words||[]).map((w,i)=>({
+    return getDocs().filter(d=>selectedDocs===null||selectedDocs.has(String(d.id))).flatMap(d=>(d.words||[]).map((w,i)=>({
       id:d.id+':'+i,es:w[0],fr:Array.isArray(w[1])?w[1]:[w[1]],doc:d.title
     }))).filter(w=>w.es&&w.fr.length)
   }function selectWords(){
@@ -661,7 +661,7 @@ header p {
       q:w.fr[0],a:w.es,answers:[w.es]
     }
   }function titleTag(){
-    return esc(getDocs().find(d=>d.id===selectedDoc)?.title||'Toute la séquence')
+    return esc(selectedDocs===null?'Toute la séquence':getDocs().filter(d=>selectedDocs.has(String(d.id))).map(d=>d.title).join(' · '))
   }function drawSeq(){
     let s=$('#sequences');
     s.innerHTML=Array.from({
@@ -671,21 +671,24 @@ header p {
   }function updateMenu(){
     drawSeq();
     let docs=getDocs();
-    $('#documents').innerHTML=`<button class="chip ${selectedDoc==='all'?'on':''}" data-doc="all">🌟 Toute la séquence</button>`+docs.map(d=>`<button class="chip ${selectedDoc===d.id?'on':''}" data-doc="${esc(d.id)}">${esc(d.title)}</button>`).join('');
+    const all=selectedDocs===null;
+    $('#documents').innerHTML=`<button class="chip ${all?'on':''}" data-doc="all" aria-pressed="${all}">🌟 Toute la séquence</button>`+docs.map(d=>{const on=all||selectedDocs.has(String(d.id));return `<button class="chip ${on?'on':''}" data-doc="${esc(d.id)}" aria-pressed="${on}">${on?'☑':'☐'} ${esc(d.title)}</button>`;}).join('');
     $$('#documents [data-doc]').forEach(b=>b.onclick=()=>{
-      selectedDoc=b.dataset.doc;
-      updateMenu()
+      const id=b.dataset.doc;
+      if(id==='all')selectedDocs=selectedDocs===null?new Set():null;
+      else {if(selectedDocs===null)selectedDocs=new Set([id]);else if(selectedDocs.has(id))selectedDocs.delete(id);else selectedDocs.add(id);if(selectedDocs.size===docs.length)selectedDocs=null;}
+      updateMenu();
     });
     let n=allWords().length;
     $('#wordcount').textContent=n+' mot'+(n>1?'s':'')+' disponible'+(n>1?'s':'')+(bank?.title?' · '+bank.title:'');
-    let message=n?'':'Cette séquence ne contient pas encore de vocabulaire.';
+    let message=n?'':selectedDocs?.size===0?'Sélectionne au moins un document.':'Cette séquence ne contient pas encore de vocabulaire.';
     if(n<3&&mode==='qcm')message='Le QCM nécessite au moins 3 traductions distinctes.';
     $('#warning').textContent=message;
     $('#play').disabled=!!message;
     $('#speedhint').textContent=speed==='challenge'?(mode==='flash'?'Les flashcards restent sans chronomètre.':`${challengeDuration()/60} min pour répondre au maximum de questions.`):'Sans chronomètre, à ton rythme.'
   }function loadSequence(n){
     selectedSq=n;
-    selectedDoc='all';
+    selectedDocs=null;
     bank=null;
     updateMenu();
     let serial=++loadSerial;

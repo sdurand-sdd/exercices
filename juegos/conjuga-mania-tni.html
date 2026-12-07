@@ -211,6 +211,36 @@ td.pts{font-weight:700;color:#b3261e;text-align:center}
 [hidden]{display:none!important}
 
 .wrap{max-width:1450px;padding:20px 30px}.logo h1{font-size:clamp(2rem,5vw,4rem)}#menu{max-width:1200px;margin:auto}#game .qcard{padding:24px}#game .opt{font-size:clamp(1.6rem,3vw,2.7rem);min-height:90px}#game .verb{font-size:clamp(2.5rem,5vw,4.5rem)}#game .pron{font-size:2rem}#game #ans{width:min(100%,650px)}.battlehead{display:flex;justify-content:space-between;align-items:center;font-size:1.6rem;margin:12px 0}.arena{display:grid;grid-template-columns:1fr .85fr 1fr;gap:16px;margin-top:18px;align-items:stretch}.team,.bcenter{border-radius:24px;padding:16px;text-align:center}.blue{background:#175d9c}.orange{background:#a84b20}.team h2{margin:0 0 12px;font-size:clamp(1.3rem,2.5vw,2.4rem)}.team .opt{display:block;width:100%;margin:12px 0;min-height:80px;font-size:clamp(1.15rem,2.5vw,2.3rem);overflow-wrap:anywhere;touch-action:none}.team .opt:disabled{cursor:default}.bcenter{background:#fff0d6;color:#2a1020;display:flex;flex-direction:column;justify-content:center;gap:18px}.bcenter .tense{text-align:center;font-size:1.2rem}.bcenter .verb{overflow-wrap:anywhere}.bcenter .pron{font-size:clamp(1.3rem,2.5vw,2.4rem)}#bfeedback{font-size:1.1rem;overflow-wrap:anywhere}#battleConfig select{font:inherit;padding:8px;border-radius:8px;margin:8px}#bresults{grid-template-columns:1fr 1fr}.team .opt.chosen{outline:5px solid #ffd23f}.team .opt.right{background:#22d38a}.team .opt.wrong{background:#ff5a5f}.team .review{overflow-wrap:anywhere} [hidden]{display:none!important}@media(max-width:700px){.wrap{padding:55px 8px 20px}.arena{gap:5px}.team,.bcenter{padding:7px}.team .opt{min-height:65px;padding:8px 3px}.bcenter .verb{font-size:1.5rem}.bcenter .tense{font-size:.85rem}}
+
+/* V1.2 — menu horizontal, sans modification des écrans de jeu */
+@media (min-width: 900px) {
+ #menu.active{display:grid;grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);gap:10px 14px;max-width:1380px;align-items:start}
+ #menu .logo{grid-column:1/-1;margin:0 0 2px}
+ #menu .logo h1{font-size:clamp(2rem,3.3vw,3rem)}
+ #menu .logo .ops{font-size:.9rem;margin:0;letter-spacing:5px}
+ #menu .logo p{font-size:.9rem;margin:3px 0 0}
+ #menu .menu-left,#menu .menu-right{display:flex;flex-direction:column;gap:10px;min-width:0}
+ #menu .panel{padding:10px 12px;margin:0;border-radius:16px}
+ #menu .panel h2{font-size:1rem;margin:0 0 7px;gap:6px}
+ #menu .panel h2 .step{width:23px;height:23px;font-size:.8rem}
+ #menu .name{padding:7px 10px;font-size:1rem}
+ #menu .choices{gap:6px}
+ #menu .choice{padding:6px 4px;border-radius:12px;border-width:2px;min-height:70px}
+ #menu .choice .big{font-size:1.35rem}
+ #menu .choice .lbl{font-size:.95rem;margin-top:2px}
+ #menu .choice .sub{font-size:.75rem;line-height:1.1}
+ #menu .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ #menu .chip{padding:5px 7px;border-radius:10px;border-width:2px;font-size:.88rem;line-height:1.1;min-height:36px;overflow-wrap:anywhere}
+ #menu .chip small{font-size:.7rem;margin-top:2px}
+ #menu .chip.on,#menu .choice.on{box-shadow:0 2px 0 rgba(0,0,0,.25)}
+ #menu #battleConfig select{margin:4px;padding:5px}
+ #menu .menu-bottom{grid-column:1/-1}
+ #menu .btn.play{font-size:1.3rem;padding:10px}
+ #menu .warn{min-height:0;margin:4px 0 0}
+ #menu .warn:empty{display:none}
+ #menu .menu-foot{margin-top:7px}
+ .wrap:has(#menu.active){padding:10px 24px 12px}
+}
 </style>
   
 <!-- Compteur de visites GoatCounter -->
@@ -236,6 +266,7 @@ td.pts{font-weight:700;color:#b3261e;text-align:center}
     <p>¡Entrénate con los verbos españoles!</p>
   </div>
 
+  <div class="menu-left">
   <div class="panel">
     <h2><span class="step">1</span> Ton prénom (ou pseudo)</h2>
     <input class="name" id="name" maxlength="20" placeholder="Ex. : Lucía" autocomplete="off">
@@ -258,6 +289,8 @@ td.pts{font-weight:700;color:#b3261e;text-align:center}
     </div>
   </div>
 
+  </div>
+  <div class="menu-right">
   <div class="panel">
     <h2><span class="step">4</span> Temps et modes</h2>
     <div class="chips" id="tenses"></div>
@@ -268,6 +301,8 @@ td.pts{font-weight:700;color:#b3261e;text-align:center}
     <div class="chips" id="cats"></div>
   </div>
 
+  </div>
+  <div class="menu-bottom">
   <button class="btn play" id="playBtn">¡VAMOS! 🚀</button>
   <p class="warn" id="warn"></p>
   <div class="menu-foot">
@@ -276,6 +311,7 @@ td.pts{font-weight:700;color:#b3261e;text-align:center}
       <button class="btn small ghost" id="verbsBtn">📖 Liste des verbes</button>
       <button class="btn small ghost" id="baremeBtn">📋 Barème & titres</button>
     </span>
+  </div>
   </div>
 </section>
 

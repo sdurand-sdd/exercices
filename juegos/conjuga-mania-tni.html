@@ -241,6 +241,35 @@ td.pts{font-weight:700;color:#b3261e;text-align:center}
  #menu .menu-foot{margin-top:7px}
  .wrap:has(#menu.active){padding:10px 24px 12px}
 }
+
+/* V1.4 — agrandissement adaptatif du menu uniquement */
+@media (min-width: 900px) and (min-height: 700px) {
+ #menu.active{--menu-unit:clamp(1px, .125vh, 1.35px);gap:calc(12 * var(--menu-unit)) calc(14 * var(--menu-unit));max-width:1380px}
+ #menu .logo h1{font-size:clamp(2.6rem,5.6vh,4rem)}
+ #menu .logo .ops,#menu .logo p{font-size:calc(14 * var(--menu-unit))}
+ #menu .menu-left,#menu .menu-right{gap:calc(10 * var(--menu-unit))}
+ #menu .panel{padding:calc(11 * var(--menu-unit)) calc(12 * var(--menu-unit))}
+ #menu .panel h2{font-size:calc(16 * var(--menu-unit));margin-bottom:calc(8 * var(--menu-unit))}
+ #menu .panel h2 .step{width:calc(24 * var(--menu-unit));height:calc(24 * var(--menu-unit));font-size:calc(13 * var(--menu-unit))}
+ #menu .panel h2 .hint{font-size:calc(13 * var(--menu-unit))}
+ #menu .name{font-size:calc(16 * var(--menu-unit));padding:calc(10 * var(--menu-unit))}
+ #menu .choices,#menu .chips{gap:calc(6 * var(--menu-unit))}
+ #menu .choice{padding:calc(9 * var(--menu-unit)) 4px;min-height:calc(80 * var(--menu-unit))}
+ #menu .choice .big{font-size:calc(23 * var(--menu-unit))}
+ #menu .choice .lbl{font-size:calc(15 * var(--menu-unit))}
+ #menu .choice .sub{font-size:calc(12 * var(--menu-unit))}
+ #menu .chip{font-size:calc(15 * var(--menu-unit));min-height:calc(44 * var(--menu-unit));padding:calc(6 * var(--menu-unit)) calc(7 * var(--menu-unit))}
+ #menu .chip small{font-size:calc(12 * var(--menu-unit))}
+ #menu #battleConfig{font-size:calc(15 * var(--menu-unit))}
+ #menu #battleConfig label{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+ #menu #battleConfig select{padding:calc(6 * var(--menu-unit));margin:3px}
+ #menu #baudio{width:calc(18 * var(--menu-unit));height:calc(18 * var(--menu-unit));accent-color:var(--yellow)}
+ #menu #battleConfig p{margin:calc(10 * var(--menu-unit)) 0 0}
+ #menu .btn.play{font-size:calc(22 * var(--menu-unit));padding:calc(14 * var(--menu-unit))}
+ #menu .menu-foot{margin-top:calc(10 * var(--menu-unit))}
+ #menu .record,#menu .btn.small,#menu .warn{font-size:calc(15 * var(--menu-unit))}
+ #menu .btn.small{padding:calc(9 * var(--menu-unit)) calc(12 * var(--menu-unit))}
+}
 </style>
   
 <!-- Compteur de visites GoatCounter -->

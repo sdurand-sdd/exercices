@@ -455,6 +455,9 @@ header p {
 #battle .duelgrid.playing .duelstatus{min-height:3em}
 #baudio{width:20px;height:20px;accent-color:#168fa5;vertical-align:middle}
 #bsettings{grid-column:1/-1} #modes{grid-template-columns:repeat(3,minmax(0,1fr))}
+#battle .teamtotal{font-size:clamp(1rem,1.8vw,1.5rem);background:#ffffff20;border-radius:12px;padding:5px;margin-bottom:4px}
+#battle .teamresult{font-size:clamp(2.5rem,5vw,4.5rem);font-weight:700}
+#battle #teamfinish{border:2px solid #ffffff80}
 </style>
      <!-- Statistiques de fréquentation — GoatCounter -->
     <script data-goatcounter="https://sdurand.goatcounter.com/count"
@@ -551,6 +554,7 @@ header p {
        </small>
       </button>
       <button class="choice" data-mode="battle">⚔️<b>Battle TNI</b><small>Azul contra naranja</small></button>
+       <button class="choice" data-mode="teams">👥<b>Battle par équipes</b><small>Equipo azul contra naranja</small></button>
      </div>
     </div>
     <div class="panel">
@@ -648,7 +652,7 @@ header p {
      </button>
     </div>
    </section>
-   <section class="screen" id="battle"><div class="panel"><div id="battlehead" class="hud"></div><div class="duelbar"><div id="battlefill"></div></div><div id="battleprompt" class="duelprompt"></div><div id="battleboards" class="duelgrid"></div><div id="battlemsg" class="duelclock" aria-live="polite"></div><div class="actions"><button class="btn" id="battleagain" hidden>⚔️ Nueva batalla</button><button class="btn ghost" id="battleexit">🏠 Menu</button></div></div></section>
+   <section class="screen" id="battle"><div class="panel"><div id="battlehead" class="hud"></div><div class="duelbar"><div id="battlefill"></div></div><div id="battleprompt" class="duelprompt"></div><div id="battleboards" class="duelgrid"></div><div id="battlemsg" class="duelclock" aria-live="polite"></div><div class="actions"><button class="btn" id="battleagain" hidden>⚔️ Nueva batalla</button><button class="btn ghost" id="battleexit">🏠 Menu</button><button class="btn ghost" id="teamfinish" hidden>🏁 Terminer la Battle par équipes</button></div></div></section>
    <section class="screen" id="end">
     <div class="panel result">
      <div class="medal" id="medal">
@@ -753,7 +757,7 @@ header p {
       else {if(selectedDocs===null)selectedDocs=new Set([id]);else if(selectedDocs.has(id))selectedDocs.delete(id);else selectedDocs.add(id);if(selectedDocs.size===docs.length)selectedDocs=null;}
       updateMenu();
     });
-    const isBattle=mode==='battle';
+    const isBattle=battleMode();
     $('#bsettings').hidden=!isBattle; $('#speeds').hidden=isBattle;
     $$('[data-bonly]').forEach(b=>b.hidden=!isBattle);
     if(!isBattle && ['5','15'].includes(count)){count='10';setChoices('#counts','count',count);}
@@ -800,7 +804,7 @@ header p {
     };
     document.head.append(script)
   }$$('#modes button').forEach(b=>b.onclick=()=>{
-    const oldMode=mode; mode=b.dataset.mode; if(mode==='battle'&&oldMode!=='battle'){count='10';setChoices('#counts','count',count);}
+    const oldMode=mode; mode=b.dataset.mode; if(battleMode()&&oldMode!==mode){count=mode==='teams'?'5':'10';setChoices('#counts','count',count);}
     setChoices('#modes','mode',mode);
     updateMenu()
   });
@@ -1115,7 +1119,7 @@ header p {
     $('#review').innerHTML=errors.length?`<h3>📖 Mots à revoir</h3><ul>${errors.map(w=>`<li><b>${esc(w.es)}</b> — ${esc(w.fr.join(' / '))} <span class="small muted">(${esc(w.doc)})</span></li>`).join('')}</ul>`:'<p>🎉 Aucun mot à revoir !</p>';
     $('#retryerrors').hidden=!errors.length;
     confetti()
-  }$('#play').onclick=()=>mode==='battle'?battleStart():start();
+  }$('#play').onclick=()=>{if(battleMode()){teamReset();battleStart();}else start();};
   $('#next').onclick=next;
   $('#skip').onclick=()=>{
     if(mode==='pairs'||finished||answered)return;
@@ -1138,6 +1142,9 @@ header p {
 
   // Battle TNI : moteur indépendant des quatre modes V4.
   let btime=5, bdeck=[], bi=0, bs=[0,0], bc=[0,0], br=[], bdeadline=0, btick=null, bdelay=null, bactive=false, bprevious=new Set(), bkey='', bopts=[], bfinished=false, bnone=0, bfast=[0,0], bwrong=[0,0];
+  const battleMode=()=>mode==='battle'||mode==='teams';
+  let teamScores=[0,0],teamCorrect=[0,0],teamFast=[0,0],teamWrong=[0,0],teamDuels=0,teamQuestions=0,teamFinal=false;
+  function teamReset(){teamScores=[0,0];teamCorrect=[0,0];teamFast=[0,0];teamWrong=[0,0];teamDuels=0;teamQuestions=0;teamFinal=false;}
   const B_TIE_MS=50;
   $$('#btimes button').forEach(b=>b.onclick=()=>{btime=+b.dataset.btime;setChoices('#btimes','btime',btime);});
   function battleSpeak(x){
@@ -1165,7 +1172,7 @@ header p {
       batch.forEach(x=>bprevious.add(x.w.id));
     }
     bi=0;bs=[0,0];bc=[0,0];bfast=[0,0];bwrong=[0,0];bnone=0;bfinished=false;
-    $('#battleagain').hidden=true;$('#battleexit').textContent='🏠 Menu';show('battle');
+    $('#battleagain').hidden=true;$('#teamfinish').hidden=true;$('#battleexit').textContent='🏠 Menu';show('battle');
     $('#battleboards').classList.remove('playing');$('#battleprompt').hidden=false;$('#battleboards').innerHTML='';$('#battlehead').textContent='⚔️ ¡Batalla de palabras!';$('#battlemsg').textContent='';$('#battlefill').style.width='100%';
     let n=3;function countdown(){ $('#battleprompt').textContent=n?String(n):'¡YA!';beep(n?440:880);if(n-- >0)bdelay=setTimeout(countdown,1000);else bdelay=setTimeout(battleQuestion,250); } countdown();
   }
@@ -1174,10 +1181,10 @@ header p {
     const x=bdeck[bi];br=[null,null];bactive=false;
     const opts=[x.s.a,...shuffle(x.pool).slice(0,2)];bopts=[shuffle(opts),shuffle(opts)];
     if(bopts[0].every((v,i)=>v===bopts[1][i]))bopts[1].push(bopts[1].shift());
-    $('#battlehead').innerHTML=`<span class="pill">Mot ${bi+1} / ${bdeck.length}</span><b>⚔️ ¡Batalla!</b><span id="bclock" class="pill">${btime} s</span>`;
+    $('#battlehead').innerHTML=`<span class="pill">Mot ${bi+1} / ${bdeck.length}</span><b>${mode==='teams'?'👥 Duel '+(teamDuels+1):'⚔️ ¡Batalla!'}</b><span id="bclock" class="pill">${btime} s</span>`;
     $('#battleprompt').hidden=true;$('#battleboards').classList.add('playing');
     $('#battlemsg').textContent='';
-    const panels=['Azul','Naranja'].map((name,p)=>`<div class="duelside ${p?'orange':'blue'}"><h2>${name}</h2><div class="duelscore">${bs[p]} ${bs[p]===1?'punto':'puntos'}</div>${bopts[p].map((v,i)=>`<button class="duelopt" data-player="${p}" data-option="${i}">${esc(v)}</button>`).join('')}<div class="duelstatus" id="bstatus${p}">¡Vamos!</div></div>`);
+    const panels=['Azul','Naranja'].map((name,p)=>`<div class="duelside ${p?'orange':'blue'}"><h2>${mode==='teams'?'Equipo ':''}${name}</h2>${mode==='teams'?`<div class="teamtotal">Équipe : <strong>${teamScores[p]+bs[p]}</strong> pts</div>`:''}<div class="duelscore">${bs[p]} ${bs[p]===1?'punto':'puntos'}</div>${bopts[p].map((v,i)=>`<button class="duelopt" data-player="${p}" data-option="${i}">${esc(v)}</button>`).join('')}<div class="duelstatus" id="bstatus${p}">¡Vamos!</div></div>`);
     $('#battleboards').innerHTML=panels[0]+`<div class="duelcenter"><div class="small">${x.d==='esfr'?'Traduis en français':'Traduis en espagnol'}</div><div class="duelword">${esc(x.s.q)}</div></div>`+panels[1];
     $$('#battle .duelopt').forEach(b=>{b.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();battleAnswer(b);});b.addEventListener('click',e=>{if(e.detail===0)battleAnswer(b);});});
     bdeadline=performance.now()+btime*1000;bactive=true;battleSpeak(x);
@@ -1199,17 +1206,38 @@ header p {
     $$('#battle .duelopt').forEach(b=>{const p=+b.dataset.player,i=+b.dataset.option;b.disabled=true;if(bdeck[bi].s.answers.some(a=>same(a,bopts[p][i])))b.classList.add('right');else if(br[p]?.i===i)b.classList.add('wrong');});
     for(let p=0;p<2;p++){$('#bstatus'+p).textContent=winners.includes(p)?'✓ +5 pts (4 + 1 rapidité)':good[p]?'✓ +4 pts':br[p]?'✗ Incorrect (−1 pt)':'⏱ Temps écoulé';}
     $$('#battle .duelscore').forEach((e,p)=>e.textContent=bs[p]+(bs[p]===1?' punto':' puntos'));
+    if(mode==='teams')$$('#battle .teamtotal strong').forEach((e,p)=>e.textContent=teamScores[p]+bs[p]);
     $('#battlemsg').textContent=winners.length===2?'⚡ Bonus rapidité : les deux !':winners.length===0?'Aucune bonne réponse':winners[0]===0?'⚡ Bonus azul':'⚡ Bonus naranja';beep(winners.length?880:260);
     bi++;bdelay=setTimeout(battleQuestion,1500);
   }
   function battleEnd(){
+    if(bfinished)return;
+    if(mode==='teams'){teamRoundEnd();return;}
     battleClear();bfinished=true;$('#battleboards').classList.remove('playing');$('#battleprompt').hidden=false;const tie=bs[0]===bs[1]&&bc[0]===bc[1], winner=bs[0]===bs[1]?(bc[0]>bc[1]?0:1):(bs[0]>bs[1]?0:1);
     $('#battlehead').textContent='⚔️ Fin de la batalla';$('#battlefill').style.width='0%';$('#battleprompt').textContent=tie?'¡Empate!':winner===0?'🏆 ¡Victoria azul!':'🏆 ¡Victoria naranja!';$('#battlemsg').textContent=bnone===0?'Toutes les questions ont reçu au moins une bonne réponse':`${bnone} question${bnone===1?'':'s'} sans bonne réponse`;
     $('#battleboards').innerHTML=['Azul','Naranja'].map((name,p)=>{const participation=bc[p]===0?'0':tie?' +0,25':p===winner?'+0,50':'+0,25';return `<div class="duelside ${p?'orange':'blue'}"><h2>${name}</h2><div class="duelscore">${bs[p]} / ${5*bdeck.length} pts</div><div class="duellabel">Score total</div><div>${4*bc[p]} pts bonnes réponses + ${bfast[p]} pts rapidité − ${bwrong[p]} pts erreurs</div><div>${bfast[p]} / ${bdeck.length} duels remportés</div><div class="dueldivider"></div><div class="duelresult">${bc[p]} / ${bdeck.length}</div><div class="duellabel">Bonnes réponses</div><div>${Math.round(100*bc[p]/bdeck.length)} % de réussite</div><div class="dueldivider"></div><div class="duelscore">${participation}</div><div class="duellabel">Participation orale</div></div>`;}).join('');
-    $('#battleagain').hidden=false;$('#battleexit').textContent='🏠 Modifier les paramètres / Menu';if(bs.some(Boolean)){confetti();beep(1040);}
+    $('#battleagain').textContent='⚔️ Nueva batalla';$('#battleagain').hidden=false;$('#battleexit').textContent='🏠 Modifier les paramètres / Menu';if(bs.some(Boolean)){confetti();beep(1040);}
   }
-  $('#battleagain').onclick=battleStart;
-  $('#battleexit').onclick=()=>{if(!bfinished&&!confirm('Quitter la battle en cours ?'))return;if(!bfinished)bprevious.clear();battleClear();show('menu');updateMenu();};
+  function teamRoundEnd(){
+    battleClear();bfinished=true;teamDuels++;teamQuestions+=bdeck.length;
+    for(let p=0;p<2;p++){teamScores[p]+=bs[p];teamCorrect[p]+=bc[p];teamFast[p]+=bfast[p];teamWrong[p]+=bwrong[p];}
+    teamRender(false);
+  }
+  function teamRender(final){
+    teamFinal=final;$('#battleboards').classList.remove('playing');$('#battleprompt').hidden=false;
+    const tie=teamScores[0]===teamScores[1],winner=teamScores[0]>teamScores[1]?0:1;
+    $('#battlehead').textContent=`👥 Battle par équipes · ${teamDuels} duel(s) · ${teamQuestions} mots`;
+    $('#battlefill').style.width='0%';
+    $('#battleprompt').textContent=final?(tie?'🤝 ¡Empate!':winner===0?'🏆 ¡Gana el equipo azul!':'🏆 ¡Gana el equipo naranja!'):'¡Cambio de jugadores!';
+    $('#battlemsg').textContent=final?'Bonus de participation orale pour les joueurs':'Deux nouveaux joueurs au tableau';
+    $('#battleboards').innerHTML=['Azul','Naranja'].map((name,p)=>`<div class="duelside ${p?'orange':'blue'}"><h2>Equipo ${name}</h2>${final?'':`<div class="duellabel">Dernier duel : ${bs[p]} pts</div>`}<div class="teamresult">${teamScores[p]} pts</div><div class="duellabel">Score cumulé</div><div>${teamCorrect[p]} / ${teamQuestions} bonnes réponses</div><div class="small">${4*teamCorrect[p]} pts bonnes réponses + ${teamFast[p]} pts rapidité − ${teamWrong[p]} pts erreurs</div>${final?`<div class="dueldivider"></div><div class="duelscore">${tie||p===winner?'+0,50':'+0,25'}</div><div class="duellabel">Participation orale</div>`:''}</div>`).join('');
+    $('#battleagain').textContent=final?'⚔️ Nouvelle Battle par équipes':'▶ Duel suivant';$('#battleagain').hidden=false;
+    $('#teamfinish').hidden=final;$('#battleexit').textContent='🏠 Menu';
+    if(final){confetti();beep(1040);}
+  }
+  $('#teamfinish').onclick=()=>{if(mode==='teams'&&bfinished&&!teamFinal&&confirm('Terminer la Battle par équipes et afficher les résultats définitifs ?'))teamRender(true);};
+  $('#battleagain').onclick=()=>{if(mode==='teams'&&teamFinal)teamReset();battleStart();};
+  $('#battleexit').onclick=()=>{if(mode==='teams'&&!teamFinal){if(!confirm('Quitter la Battle par équipes sans résultat final ? Les scores cumulés seront perdus.'))return;}else if(!bfinished&&!confirm('Quitter la battle en cours ?'))return;if(!bfinished)bprevious.clear();battleClear();show('menu');updateMenu();};
 
   function confetti(){
     let c=$('#confetti'),ctx=c.getContext('2d');

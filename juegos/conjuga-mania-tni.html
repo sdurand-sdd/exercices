@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Conjuga Manía - TNI</title>
+<title>Conjuga Manía</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -270,6 +270,7 @@ td.pts{font-weight:700;color:#b3261e;text-align:center}
  #menu .record,#menu .btn.small,#menu .warn{font-size:calc(15 * var(--menu-unit))}
  #menu .btn.small{padding:calc(9 * var(--menu-unit)) calc(12 * var(--menu-unit))}
 }
+.teamtotal{font-size:clamp(1rem,1.8vw,1.6rem);font-weight:bold;margin:0 0 8px}#bfinish{margin:8px} #battleEnd .team h2{overflow-wrap:anywhere}
 </style>
   
 <!-- Compteur de visites GoatCounter -->
@@ -306,9 +307,9 @@ td.pts{font-weight:700;color:#b3261e;text-align:center}
     <div class="choices c3" id="modes">
       <button class="choice" data-mode="train"><span class="big">🎯</span><span class="lbl">Entraînement</span><span class="sub">Score, sans chrono</span></button>
       <button class="choice" data-mode="challenge"><span class="big">⏱️</span><span class="lbl">Challenge</span><span class="sub">Un max de verbes en 1 min 30</span></button>
-    <button class="choice" data-mode="battle"><span class="big">⚔️</span><span class="lbl">Battle</span><span class="sub">Azul vs Naranja</span></button></div>
+    <button class="choice" data-mode="battle"><span class="big">⚔️</span><span class="lbl">Battle</span><span class="sub">Azul vs Naranja</span></button><button class="choice" data-mode="teams"><span class="big">👥</span><span class="lbl">Battle équipes</span><span class="sub">Duels et score collectif</span></button></div>
   </div>
-  <div class="panel" id="battleConfig" hidden><h2>⚔️ Configuration de la Battle</h2><label>Questions <select id="bn"><option>5</option><option>10</option><option>15</option><option>20</option><option>30</option></select></label> <label>Secondes par question <select id="bs"><option>5</option><option>8</option><option>10</option><option>15</option></select></label> <label><input type="checkbox" id="baudio" checked> Lecture espagnole</label><p>Bonne réponse : +4 · Rapidité : +1 · Erreur : −1 · Sans réponse : 0</p></div>
+  <div class="panel" id="battleConfig" hidden><h2>⚔️ Configuration de la Battle</h2><label><span id="bnlabel">Questions</span> <select id="bn"><option>5</option><option>10</option><option>15</option><option>20</option><option>30</option></select></label> <label>Secondes par question <select id="bs"><option>5</option><option>8</option><option>10</option><option>15</option></select></label> <label><input type="checkbox" id="baudio" checked> Lecture espagnole</label><p>Bonne réponse : +4 · Rapidité : +1 · Erreur : −1 · Sans réponse : 0</p></div>
   <div class="panel" id="levelPanel">
     <h2><span class="step">3</span> Niveau</h2>
     <div class="choices c3" id="levels">
@@ -394,7 +395,7 @@ td.pts{font-weight:700;color:#b3261e;text-align:center}
   </div>
 </section>
 
-<section class="screen" id="battle"><div class="battlehead"><button class="btn small ghost" id="bquit">🏠 Menu</button><strong id="bround"></strong><strong id="btime"></strong></div><div class="bar"><i id="bfill"></i></div><div class="arena"><div class="team blue"><h2>Azul · <span id="bscore0">0</span> pts</h2><div id="bopts0"></div></div><div class="bcenter"><div id="btense" class="tense"></div><div id="bhint"></div><div id="bverb" class="verb"></div><div id="bpron" class="pron"></div><div id="bfeedback"></div></div><div class="team orange"><h2>Naranja · <span id="bscore1">0</span> pts</h2><div id="bopts1"></div></div></div></section><section class="screen" id="battleEnd"><div class="panel result"><h2 id="bwinner"></h2><div class="arena" id="bresults"></div><button class="btn" id="breplay">🔁 Rejouer</button> <button class="btn ghost" id="bmenu">🏠 Menu</button></div></section>
+<section class="screen" id="battle"><div class="battlehead"><button class="btn small ghost" id="bquit">🏠 Menu</button><strong id="bround"></strong><strong id="btime"></strong></div><div class="bar"><i id="bfill"></i></div><div class="arena"><div class="team blue"><h2>Azul · <span id="bscore0">0</span> pts</h2><div class="teamtotal" id="btotal0" hidden></div><div id="bopts0"></div></div><div class="bcenter"><div id="btense" class="tense"></div><div id="bhint"></div><div id="bverb" class="verb"></div><div id="bpron" class="pron"></div><div id="bfeedback"></div></div><div class="team orange"><h2>Naranja · <span id="bscore1">0</span> pts</h2><div class="teamtotal" id="btotal1" hidden></div><div id="bopts1"></div></div></div></section><section class="screen" id="battleEnd"><div class="panel result"><h2 id="bwinner"></h2><div class="arena" id="bresults"></div><button class="btn" id="breplay">🔁 Rejouer</button> <button class="btn" id="bfinish" hidden>🏁 Terminer la Battle par équipes</button> <button class="btn ghost" id="bmenu">🏠 Menu</button></div></section>
 <!-- ================= RÉSULTATS ================= -->
 <section class="screen" id="end">
   <div class="panel result">
@@ -767,8 +768,9 @@ function buildChips(){
 function toggle(key,val){settings[key]=settings[key].includes(val)?settings[key].filter(x=>x!==val):[...settings[key],val];if(key==='tenses'&&val==='pc'&&settings.tenses.includes('pc')&&!settings.cats.some(c=>c.startsWith('pc_'))) settings.cats.push(...Object.keys(PC_CATS));renderMenu()}
 function activeCats(){return Object.keys(CATS).filter(c=>c.startsWith('pc_')?settings.tenses.includes('pc'):settings.tenses.some(t=>t!=='pc'))}
 function eligible(v,t,cats){return canTense(v,t)&&cats.includes(catFor(v,t))}
+function isBattle(){return ["battle","teams"].includes(settings.mode)}
 function renderMenu(){
-  $("#battleConfig").hidden=settings.mode!=="battle";$("#levelPanel").hidden=settings.mode==="battle";
+  $("#battleConfig").hidden=!isBattle();$("#levelPanel").hidden=isBattle();$("#bnlabel").textContent=settings.mode==="teams"?"Questions par duel":"Questions";
   const active=activeCats();
   $$('#cats [data-c]').forEach(b=>b.hidden=!active.includes(b.dataset.c));
   $('#name').value=settings.name||'';
@@ -789,7 +791,7 @@ function renderMenu(){
   store.set('cj_tni_settings',settings);
 }
 $('#name').addEventListener('input',e=>{settings.name=e.target.value.trim();store.set('cj_tni_settings',settings)});
-$$('#modes .choice').forEach(b=>b.onclick=()=>{settings.mode=b.dataset.mode;renderMenu();sfx.click()});
+$$('#modes .choice').forEach(b=>b.onclick=()=>{if(settings.mode!==b.dataset.mode){if(b.dataset.mode==="teams") $("#bn").value="5";else if(b.dataset.mode==="battle") $("#bn").value="10";}settings.mode=b.dataset.mode;renderMenu();sfx.click()});
 $$('#levels .choice').forEach(b=>b.onclick=()=>{settings.level=+b.dataset.level;renderMenu();sfx.click()});
 
 /* ---------- Son ---------- */
@@ -853,7 +855,7 @@ const nextRank=s=>RANKS.find(x=>x[0]>s);
 
 function startGame(){
   if($('#playBtn').disabled) return;
-  if(settings.mode==='battle'){startBattle();return;}
+  if(isBattle()){newBattle();return;}
   G={mode:settings.mode,level:settings.level,tenses:[...settings.tenses],cats:[...settings.cats],
      score:0,streak:0,best:0,good:0,bad:0,errors:[],q:null,locked:true,last:'',over:false,end:0,prevRank:null};
   $('#timer').style.display=G.mode==='challenge'?'':'none';
@@ -1098,14 +1100,20 @@ document.addEventListener('click',e=>{
 function tniHint(q){return q.t==='pc'?'':({dipht:'Diphtongue',affai:'Affaiblissement',alt:'Alternance'}[q.v.cat]||'')}
 function revealHint(q){const c=$('#catchip');c.textContent=subLabel(q.v,q.t);c.style.background=CATS[catFor(q.v,q.t)].color;c.classList.remove('hidden')}
 let B=null,bt=null,bnext=null;
-$('#bn').value='10';$('#bs').value='8';
+let TC=null;
+$('#bn').value=settings.mode==='teams'?'5':'10';$('#bs').value='8';
 function stopBattle(){clearInterval(bt);clearTimeout(bnext);if(B)B.live=false;if(window.speechSynthesis)speechSynthesis.cancel()}
+function newBattle(){TC=settings.mode==='teams'?{duels:0,n:0,final:false,players:[0,1].map(()=>({score:0,good:0,wrong:0}))}:null;startBattle()}
+function updateTotals(){for(let i=0;i<2;i++){const el=$('#btotal'+i);el.hidden=!TC;if(TC)el.textContent='Total équipe : '+(TC.players[i].score+B.players[i].score)+' pts'}}
 function startBattle(){stopBattle();G={tenses:[...settings.tenses],cats:[...settings.cats],level:1,last:''};B={n:+$('#bn').value,seconds:+$('#bs').value,i:0,players:[0,1].map(()=>({score:0,good:0,errors:[]})),live:false};show('battle');battleRound()}
-function battleRound(){if(B.i>=B.n){battleEnd();return}const q=makeQ();if(!q){battleEnd();return}B.q=q;B.i++;B.answers=[null,null];B.live=true;$('#bround').textContent=`Question ${B.i} / ${B.n}`;$('#btense').textContent=TENSES[q.t].fr+' · '+TENSES[q.t].es;$('#bhint').textContent=tniHint(q);$('#bverb').innerHTML=esc(q.v.inf)+'<small>'+esc(q.v.fr)+'</small>';$('#bpron').textContent=q.t==='imper'?PRON_IMP[q.p]:PRON[q.p];$('#bfeedback').textContent='';const opts=distractors(q);for(let p=0;p<2;p++){const el=$('#bopts'+p);el.innerHTML=shuffle([...opts]).map(o=>`<button class="opt" data-v="${esc(o)}">${esc(o)}</button>`).join('');el.querySelectorAll('button').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();battleAnswer(p,b)});b.addEventListener('click',()=>battleAnswer(p,b))});$('#bscore'+p).textContent=B.players[p].score}B.deadline=performance.now()+B.seconds*1000;$('#btime').textContent=B.seconds+' s';$('#bfill').style.width='100%';if($('#baudio').checked&&!muted&&window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(q.v.inf+'. '+PRON[q.p].split(' / ')[0]);u.lang='es-ES';u.rate=.95;const v=speechSynthesis.getVoices().find(v=>v.lang==='es-ES');if(v)u.voice=v;speechSynthesis.speak(u)}bt=setInterval(()=>{const left=Math.max(0,B.deadline-performance.now());$('#btime').textContent=Math.ceil(left/1000)+' s';$('#bfill').style.width=(left/(B.seconds*1000)*100)+'%';if(!left)battleResolve()},40)}
+function battleRound(){if(B.i>=B.n){battleEnd();return}const q=makeQ();if(!q){battleEnd();return}B.q=q;B.i++;B.answers=[null,null];B.live=true;$('#bround').textContent=(TC?`Duel ${TC.duels+1} · `:'')+`Question ${B.i} / ${B.n}`;updateTotals();$('#btense').textContent=TENSES[q.t].fr+' · '+TENSES[q.t].es;$('#bhint').textContent=tniHint(q);$('#bverb').innerHTML=esc(q.v.inf)+'<small>'+esc(q.v.fr)+'</small>';$('#bpron').textContent=q.t==='imper'?PRON_IMP[q.p]:PRON[q.p];$('#bfeedback').textContent='';const opts=distractors(q);for(let p=0;p<2;p++){const el=$('#bopts'+p);el.innerHTML=shuffle([...opts]).map(o=>`<button class="opt" data-v="${esc(o)}">${esc(o)}</button>`).join('');el.querySelectorAll('button').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();battleAnswer(p,b)});b.addEventListener('click',()=>battleAnswer(p,b))});$('#bscore'+p).textContent=B.players[p].score}B.deadline=performance.now()+B.seconds*1000;$('#btime').textContent=B.seconds+' s';$('#bfill').style.width='100%';if($('#baudio').checked&&!muted&&window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(q.v.inf+'. '+PRON[q.p].split(' / ')[0]);u.lang='es-ES';u.rate=.95;const v=speechSynthesis.getVoices().find(v=>v.lang==='es-ES');if(v)u.voice=v;speechSynthesis.speak(u)}bt=setInterval(()=>{const left=Math.max(0,B.deadline-performance.now());$('#btime').textContent=Math.ceil(left/1000)+' s';$('#bfill').style.width=(left/(B.seconds*1000)*100)+'%';if(!left)battleResolve()},40)}
 function battleAnswer(p,b){if(!B||!B.live||B.answers[p])return;if(performance.now()>=B.deadline){battleResolve();return}B.answers[p]={given:b.dataset.v,time:performance.now()};b.classList.add('chosen');$('#bopts'+p).querySelectorAll('button').forEach(x=>x.disabled=true);if(B.answers.every(Boolean))battleResolve()}
-function battleResolve(){if(!B.live)return;B.live=false;clearInterval(bt);const q=B.q;const good=B.answers.map(a=>!!a&&[q.ans,...q.alts].includes(a.given));const fastest=good[0]&&good[1]?(Math.abs(B.answers[0].time-B.answers[1].time)<=100?-1:B.answers[0].time<B.answers[1].time?0:1):good[0]?0:good[1]?1:-2;B.players.forEach((p,i)=>{const a=B.answers[i];if(good[i]){p.good++;p.score+=4+(fastest===i||fastest===-1?1:0)}else {if(a)p.score--;p.errors.push({q,given:a?a.given:'Sans réponse'});}$('#bscore'+i).textContent=p.score;$('#bopts'+i).querySelectorAll('button').forEach(b=>{b.disabled=true;if([q.ans,...q.alts].includes(b.dataset.v))b.classList.add('right');else if(a&&a.given===b.dataset.v)b.classList.add('wrong')})});$('#bhint').textContent=subLabel(q.v,q.t);$('#bfeedback').innerHTML='<b>'+esc(q.ans)+'</b><br>'+esc(rule(q.v,q.t));if(good.some(Boolean))sfx.good();else sfx.bad();bnext=setTimeout(battleRound,2200)}
-function battleEnd(){stopBattle();const [a,b]=B.players;$('#bwinner').textContent=a.score===b.score?'🤝 ¡Empate!':a.score>b.score?'🏆 ¡Gana Azul!':'🏆 ¡Gana Naranja!';$('#bresults').innerHTML=B.players.map((p,i)=>`<div class="team ${i?'orange':'blue'}"><h2>${i?'Naranja':'Azul'}</h2><h2>${p.score} puntos</h2><p>${p.good} / ${B.i} bonnes réponses</p><p>${4*p.good} pts bonnes réponses · +${p.score-4*p.good+p.errors.filter(e=>e.given!=='Sans réponse').length} rapidité · −${p.errors.filter(e=>e.given!=='Sans réponse').length} erreurs</p><div style="margin:12px 0;padding:12px;border:2px solid currentColor;border-radius:12px;text-align:center"><strong style="font-size:clamp(24px,3vw,42px)">${p.score>=B.players[1-i].score?'+0,50':'+0,25'} pt</strong><br>Bonus de participation orale</div><div class="review"><h3>À revoir</h3>${p.errors.length?'<ul>'+p.errors.map(({q,given})=>'<li>'+esc(q.v.inf)+' · '+esc(TENSES[q.t].fr)+' · '+esc(PRON[q.p])+'<br><span class="ok">'+esc(q.ans)+'</span> · '+esc(given)+'</li>').join('')+'</ul>':'¡Perfecto!'}</div></div>`).join('');show('battleEnd');sfx.end()}
-$('#bquit').onclick=()=>{stopBattle();renderMenu();show('menu')};$('#bmenu').onclick=()=>{renderMenu();show('menu')};$('#breplay').onclick=startBattle;
+function battleResolve(){if(!B.live)return;B.live=false;clearInterval(bt);const q=B.q;const good=B.answers.map(a=>!!a&&[q.ans,...q.alts].includes(a.given));const fastest=good[0]&&good[1]?(Math.abs(B.answers[0].time-B.answers[1].time)<=100?-1:B.answers[0].time<B.answers[1].time?0:1):good[0]?0:good[1]?1:-2;B.players.forEach((p,i)=>{const a=B.answers[i];if(good[i]){p.good++;p.score+=4+(fastest===i||fastest===-1?1:0)}else {if(a)p.score--;p.errors.push({q,given:a?a.given:'Sans réponse'});}$('#bscore'+i).textContent=p.score;$('#bopts'+i).querySelectorAll('button').forEach(b=>{b.disabled=true;if([q.ans,...q.alts].includes(b.dataset.v))b.classList.add('right');else if(a&&a.given===b.dataset.v)b.classList.add('wrong')})});updateTotals();$('#bhint').textContent=subLabel(q.v,q.t);$('#bfeedback').innerHTML='<b>'+esc(q.ans)+'</b><br>'+esc(rule(q.v,q.t));if(good.some(Boolean))sfx.good();else sfx.bad();bnext=setTimeout(battleRound,2200)}
+function battleEnd(){stopBattle();if(B.ended)return;B.ended=true;if(TC){TC.duels++;TC.n+=B.i;B.players.forEach((p,i)=>{TC.players[i].score+=p.score;TC.players[i].good+=p.good;TC.players[i].wrong+=p.errors.filter(e=>e.given!=='Sans réponse').length});renderTeam(false);sfx.end();return;}$('#bfinish').hidden=true;$('#breplay').textContent='🔁 Rejouer';const [a,b]=B.players;$('#bwinner').textContent=a.score===b.score?'🤝 ¡Empate!':a.score>b.score?'🏆 ¡Gana Azul!':'🏆 ¡Gana Naranja!';$('#bresults').innerHTML=B.players.map((p,i)=>`<div class="team ${i?'orange':'blue'}"><h2>${i?'Naranja':'Azul'}</h2><h2>${p.score} puntos</h2><p>${p.good} / ${B.i} bonnes réponses</p><p>${4*p.good} pts bonnes réponses · +${p.score-4*p.good+p.errors.filter(e=>e.given!=='Sans réponse').length} rapidité · −${p.errors.filter(e=>e.given!=='Sans réponse').length} erreurs</p><div style="margin:12px 0;padding:12px;border:2px solid currentColor;border-radius:12px;text-align:center"><strong style="font-size:clamp(24px,3vw,42px)">${p.score>=B.players[1-i].score?'+0,50':'+0,25'} pt</strong><br>Bonus de participation orale</div><div class="review"><h3>À revoir</h3>${p.errors.length?'<ul>'+p.errors.map(({q,given})=>'<li>'+esc(q.v.inf)+' · '+esc(TENSES[q.t].fr)+' · '+esc(PRON[q.p])+'<br><span class="ok">'+esc(q.ans)+'</span> · '+esc(given)+'</li>').join('')+'</ul>':'¡Perfecto!'}</div></div>`).join('');show('battleEnd');sfx.end()}
+function renderTeam(final){TC.final=final;const [a,b]=TC.players;$('#bwinner').textContent=final?(a.score===b.score?'🤝 ¡Empate!':a.score>b.score?'🏆 ¡Gana el equipo Azul!':'🏆 ¡Gana el equipo Naranja!'):`Duel ${TC.duels} terminé · Changez de joueurs`;
+$('#bresults').innerHTML=TC.players.map((p,i)=>`<div class="team ${i?'orange':'blue'}"><h2>Equipo ${i?'Naranja':'Azul'}</h2><h2>${p.score} puntos</h2><p>${TC.duels} duel(s) · ${p.good} / ${TC.n} bonnes réponses</p><p>${4*p.good} pts bonnes réponses · +${p.score-4*p.good+p.wrong} rapidité · −${p.wrong} erreurs</p>${final?`<h2>${p.score>=TC.players[1-i].score?'+0,50':'+0,25'} pt</h2><p>Bonus de participation orale par élève</p>`:`<h3>Dernier duel : ${B.players[i].score} pts</h3><p>${B.players[i].good} / ${B.i} bonnes réponses</p>`}</div>`).join('');$('#bfinish').hidden=final;$('#breplay').textContent=final?'🔁 Nouvelle Battle par équipes':'➡️ Duel suivant';show('battleEnd')}
+function leaveBattle(){if(TC&&!TC.final&&!confirm('Abandonner la Battle par équipes et ses scores ?'))return;stopBattle();TC=null;renderMenu();show('menu')}
+$('#bquit').onclick=leaveBattle;$('#bmenu').onclick=leaveBattle;$('#breplay').onclick=()=>{if(TC&&!TC.final)startBattle();else newBattle()};$('#bfinish').onclick=()=>{if(TC&&!TC.final&&confirm('Terminer la Battle par équipes ?')){renderTeam(true);sfx.end()}};
 
 buildChips();renderMenu();
 })();
